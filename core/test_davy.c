@@ -193,7 +193,7 @@ static void talking(void)
     bridge = bridge2 = breaker_stuck = switch_stuck = false;
     davy_init(&d, now);
     says[0] = says[1] = 40;
-    talk(300, 0, false, false);
+    talk(PRESS_MS, 0, false, false); /* a press as Davy starts would not count */
     d.t_test = now;
     OK(talk(1500, 0, true, false) == RUN && motor());
     says[0] = says[1] = 85;
@@ -262,6 +262,12 @@ static void tests(void)
     gas = 159; OK(go(200, false, false) == TRIP_GAS && !motor());
     gas = 40;  OK(go(5000, false, false) == TRIP_GAS);            /* stays off */
     OK(go(2000, true, false) == RUN);                             /* but the crew may start it again */
+    /* A jammed button keeps pressing. It must not restart the machine by itself when the gas clears. */
+    running(); gas = 300; OK(go(200, false, false) == TRIP_GAS); gas = 40;
+    for (int i = 0; i < 20; i++) OK(go(500, true, false) == TRIP_GAS);
+    OK(go(PRESS_MS, false, false) == TRIP_GAS && go(2000, true, false) == RUN); /* let go, press again: it does */
+    running(); gas = 300; go(200, false, false); gas = 40; go(5000, false, false);
+    go(PRESS_MS, true, false); OK(go(2000, true, false) == RUN);  /* exactly the release time is enough */
     fresh(); gas = 150; OK(go(100, true, false) == LOCKED);       /* too much gas to start */
     fresh(); go(100, true, false); gas = 150; OK(go(2000, false, false) == LOCKED);
 

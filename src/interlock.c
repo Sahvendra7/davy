@@ -17,7 +17,7 @@ int main(void)
     shm_peek(INTERLOCK, &old, sizeof old);
     struct interlock_status *screen = shm_publish(INTERLOCK, sizeof *screen);
     struct davy d;
-    int64_t value, next = 0, written = now_ms(), pressed = written;
+    int64_t value, next = 0, written = now_ms();
     davy_recover(&d, written, old.state, old.locks);
     if (old.state != RUN) { d.fault = old.fault; d.who = old.who; }
     bool start = false, reset = false, test = false;
@@ -39,8 +39,7 @@ int main(void)
             next = now + TICK_MS;
         }
         if (!port_wait(next, &code, &value)) continue;
-        /* A jammed button keeps pressing. It must not restart the machine by itself when the gas clears. */
-        if (code == P_START) { start |= now_ms() - pressed >= PRESS_MS; pressed = now_ms(); }
+        if (code == P_START) start = true; /* davy_tick() ignores a button that was not let go */
         if (code == P_RESET) reset = true;
         if (code == P_TEST) test = true;
         if (code == P_READING1 || code == P_READING2 || code == P_MACHINE) {

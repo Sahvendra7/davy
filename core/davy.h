@@ -51,6 +51,7 @@ struct davy {
     int64_t t_moved[2];               /* last time each sensor moved */
     int64_t t_live, t_proof, t_differ, t_blind, t_idle; /* start of each run of evidence, -1 for none */
     int64_t t_on;                     /* when the machine first drew current in this run, -1 for not yet */
+    int64_t t_pressed;                /* the last time Start was pressed, counted or not */
     int64_t t_test, t_rise[2];        /* last gas test passed, and when each sensor noticed the gas. -1 for none */
     int peak[2], took[2];             /* the most each read in the test, and how long that took. -1 for not yet */
     struct { int64_t at; int value, count; bool fresh; } heard[SOURCES]; /* the last news from each. at -1: none yet */
@@ -62,6 +63,7 @@ void davy_recover(struct davy *d, int64_t now, int was, int locks); /* after a r
 void davy_reading(struct davy *d, int gas, int other, bool motor, int closed, int64_t at);
 /* News from one program: a sensor's gas, or the machine's motor (1) and closed breakers (2 and 4). Each is numbered. */
 void davy_hear(struct davy *d, int who, int value, int count, int64_t at);
+/* start: Start was pressed this tick. It counts only after the button was let go for PRESS_MS. */
 enum davy_state davy_tick(struct davy *d, int64_t now, bool start, bool reset, bool test);
 bool davy_tested(const struct davy *d, int64_t now); /* have both sensors passed a gas test lately? */
 int davy_permit(enum davy_state s);

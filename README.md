@@ -88,7 +88,7 @@ To cheat it yourself with buttons, open [web/index.html](web/index.html) in a br
 | Jam the sensor on one reading | A reading that is too still counts as broken. Power off | `fault()` in [core/davy.c](core/davy.c) |
 | Let both sensors wear out, so that they agree on too little | An official tests them with a known gas. Each must read nearly all of it. No test, no start | `gas_test()` in [core/davy.c](core/davy.c) |
 | Bridge the trip wire | A second breaker cuts the power. Before every start Davy tests each breaker alone, finds the bridged one, and locks out | `next()` in [core/davy.c](core/davy.c) |
-| Jam the start button down, so the machine restarts by itself | A press counts only if the button was let go for two seconds. On QNX only the button's own program may press it | [src/interlock.c](src/interlock.c) |
+| Jam the start button down, so the machine restarts by itself | A press counts only if the button was let go for two seconds. On QNX only the button's own program may press it | `davy_tick()` in [core/davy.c](core/davy.c) |
 | Break the sensor that shows whether the machine has power, to hide a bridge | Power with no current for three seconds locks it | `fault()` in [core/davy.c](core/davy.c) |
 | Kill or freeze one sensor's program | Each sensor has its own. Davy says which one went quiet. Power off | `davy_hear()` in [core/davy.c](core/davy.c) |
 | Repeat, drop or forge a sensor's message | Every message is numbered, and QNX says who sent it. A wrong number locks it | `davy_hear()` in [core/davy.c](core/davy.c) |

@@ -3,7 +3,7 @@
 const GAS_WARN = 100, GAS_TRIP = 200, GAS_HIGH = 500, GAS_CLEAN = 25, GAS_CLIFF = 30, GAS_DIFFER = 50, COAL_RISE = 25;
 const STALE_MS = 1000, FLAT_MS = 3000, DIFFER_MS = 3000, COAL_MS = 5000, BLIND_MS = 3000;
 const TEST_GAS = 220, TEST_PASS = 198, TEST_TOP = 242, RESPOND_MS = 30000, TEST_MS = 60000, TEST_LASTS_MS = 24 * 60 * 60 * 1000;
-const LIVE_MS = 500, PROOF_MS = 500, CHECK_MS = 3000, FALL_WINDOW = 20, FALL = 5, FALL_WINDOWS = 3;
+const PRESS_MS = 2000, LIVE_MS = 500, PROOF_MS = 500, CHECK_MS = 3000, FALL_WINDOW = 20, FALL = 5, FALL_WINDOWS = 3;
 const STATES = ["LOCKED", "CHECK", "CHECK2", "TEST", "RUN", "TRIP_GAS", "TRIP_FAULT", "TRIP_HIGH", "TAMPER"];
 const FAULTS = ["none", "silent", "stuck", "differ", "blind", "fell", "no_proof", "no_record", "killed", "failed_test"];
 const PERMIT = { CHECK: 2, CHECK2: 1, RUN: 3 }; // 1: the switch may close. 2: the second breaker may
@@ -11,7 +11,7 @@ const PERMIT = { CHECK: 2, CHECK2: 1, RUN: 3 }; // 1: the switch may close. 2: t
 class Davy {
   constructor(now) {
     Object.assign(this, { state: "LOCKED", fault: "none", locks: new Set(), recorded: true, gas: 0, seen: [0, 0], idle: [0, 0],
-                          read: now, since: now, moved: [now, now], live: -1, proof: -1, differ: -1, blind: -1, unpowered: -1, on: -1,
+                          read: now, since: now, pressed: now, moved: [now, now], live: -1, proof: -1, differ: -1, blind: -1, unpowered: -1, on: -1,
                           passed: -1, rise: [-1, -1], took: [-1, -1], peak: [0, 0] });
     this.level();
   }
@@ -103,6 +103,7 @@ class Davy {
     return test ? "TEST" : start && this.tested(now) ? "CHECK" : this.state;
   }
   tick(now, start, reset, test) {
+    if (start) [start, this.pressed] = [now - this.pressed >= PRESS_MS, now];
     const s = this.next(now, start, reset, test);
     if (s !== this.state) {
       Object.assign(this, { state: s, since: now, live: -1, proof: -1, blind: -1, unpowered: -1, on: -1 });
@@ -123,8 +124,9 @@ class Mine {
     this.alive = true;
     this.davy = new Davy(0);
     this.davy.passed = 0; // an official tested the sensors before the shift
+    for (let i = 0; i < 20; i++) this.step(); // a press right as Davy starts would not count
     this.press();
-    for (let i = 0; i < 80; i++) this.step();
+    for (let i = 0; i < 60; i++) this.step();
   }
   get gas() { return this.air + this.cut; }
   press() {

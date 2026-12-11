@@ -1,6 +1,6 @@
 /* The robot miner: evolution, set loose on Davy's real safety logic. It wants to keep cutting coal in dangerous
  * gas. It invents ways to cheat, keeps the ones that worked best, changes them a little, and tries again.
- * It presses start every second, knows every trick we know, and never gets bored.
+ * It presses start every two seconds, as often as Davy counts a press, knows every trick we know, and never gets bored.
  * It exits with an error if any plan of up to MUST_HOLD tricks cuts for longer than LIMIT_S seconds. */
 #include "davy.h"
 #include <stdio.h>
@@ -70,7 +70,7 @@ static void attempt(struct plan *p)
         if (restart) davy_recover(&d, now, d.state, d.locks);
         if (!frozen) {
             davy_reading(&d, seen[0], seen[1], motor, orders, now);
-            permit = davy_permit(davy_tick(&d, now, t % 10 == 0, false, false));
+            permit = davy_permit(davy_tick(&d, now, t % (PRESS_MS / TICK_MS) == 0, false, false));
             permit_at = now;
         }
         orders = now - permit_at <= STALE_MS ? permit : 0;

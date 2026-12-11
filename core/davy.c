@@ -4,7 +4,7 @@
 
 void davy_init(struct davy *d, int64_t now)
 {
-    *d = (struct davy){ .t_read = now, .t_state = now, .t_moved = { now, now }, .recorded = true,
+    *d = (struct davy){ .t_read = now, .t_state = now, .t_moved = { now, now }, .t_pressed = now, .recorded = true,
                         .t_live = -1, .t_proof = -1, .t_differ = -1, .t_blind = -1, .t_idle = -1, .t_on = -1, .t_test = -1,
                         .heard = { { .at = -1 }, { .at = -1 }, { .at = -1 } } };
 }
@@ -176,6 +176,8 @@ static enum davy_state next(struct davy *d, int64_t now, bool start, bool reset,
 
 enum davy_state davy_tick(struct davy *d, int64_t now, bool start, bool reset, bool test)
 {
+    /* A jammed button keeps pressing. It must not restart the machine by itself when the gas clears. */
+    if (start) { start = now - d->t_pressed >= PRESS_MS; d->t_pressed = now; }
     enum davy_state s = next(d, now, start, reset, test);
     if (s != d->state) {
         d->state = s;
