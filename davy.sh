@@ -12,6 +12,7 @@ RECORD=$PWD/build/record/record.txt
 FAILS=0
 # Their own users, so that they can neither freeze Davy's programs nor change what those publish.
 PANEL=803:803 OFFICIAL=804:804
+RECORD_T=record_t # the recorder's type in policy/davy.secpol
 if [ ! $QNX ]; then DAVY_DIR=$(mktemp -d /tmp/davy.XXXXXX) || exit 1; export DAVY_DIR; fi
 
 launch() { # name type priority args...
@@ -39,7 +40,7 @@ up() {
         down; echo $$ > $old
     fi
     mkdir -p "${RECORD%/*}"; [ $QNX ] && [ "$POLICY" ] && chown -R 802:802 "${RECORD%/*}"
-    launch record view_t 10 "$RECORD"
+    launch record $RECORD_T 10 "$RECORD"
     launch power power_t 35; launch sensor1 sensor1_t 25; launch sensor2 sensor2_t 25; launch rig rig_t 20; launch interlock interlock_t 30
     launch view view_t 10 web "$PORT" "$RECORD"
     sleep 1
@@ -237,6 +238,22 @@ cheats() {
         check "and the official's gas test" state=LOCKED motor=0 tested=0
     fi
 
+    if [ "$POLICY" ]; then
+        say "Hack the screen, and run it as root. It must not touch the record"
+        ready; pid=$(pidin -F %a -p davy-record | tail -n 1); pid=${pid##* }
+        screen="on -T view_t"
+        $screen sh -c "kill -STOP $pid" 2>/dev/null; got "it cannot freeze the recorder" $? 1
+        sig record CONT
+        $screen sh -c "true 3<>/proc/$pid/as" 2>/dev/null; got "nor write to its memory" $? 1
+        $screen sh -c "true 3<>/dev/shmem/davy-record" 2>/dev/null; got "nor open its heartbeat to forge it" $? 1
+        on -T view_t -u 801:801 sh -c "kill -STOP $pid" 2>/dev/null; got "nor freeze it as the screen's own user" $? 1
+        sig record CONT
+        on -T $RECORD_T -u 802:802 $BIN/davy-view web 8099 "$RECORD" >/dev/null 2>&1 & net=$!; sleep 2
+        kill -0 $net 2>/dev/null; got "the recorder's type may not use the network" $? 1
+        kill -KILL $net 2>/dev/null; wait $net 2>/dev/null
+        sleep 4; check "and the machine never noticed" state=RUN why=none motor=1
+    fi
+
     say "The record"
     tail -n +$((lines + 1)) "$RECORD" > "$RECORD.new"
     for what in "TEST" "LOCKED .* passed: official" "TRIP_FAULT .* failed_test: official" RUN TRIP_GAS TRIP_HIGH TRIP_FAULT TAMPER DEAD; do
@@ -250,7 +267,11 @@ cheats() {
     fi
     ready; sig record KILL; sleep 5; ctl start; sleep 2
     check "no record, no power" state=TRIP_FAULT why=no_record motor=0
-    launch record view_t 10 "$RECORD"
+    cp "$RECORD" "$RECORD.before"; n=$(wc -l < "$RECORD.before")
+    launch record $RECORD_T 10 "$RECORD"; ready
+    got "a restarted recorder keeps every earlier line" "$(head -n $n "$RECORD" | cksum)" "$(cksum < "$RECORD.before")"
+    got "and writes new ones" $(( $(wc -l < "$RECORD") > n )) 1
+    rm -f "$RECORD.before"
 
     echo; if [ $FAILS = 0 ]; then echo "All checks passed."; else echo "$FAILS checks failed."; fi
 }

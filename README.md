@@ -163,6 +163,8 @@ flowchart LR
   seconds for the rise, which suits the simulation. In the Polish mine it seems to have taken about ten minutes.
 - **False alarms.** A bottle that leaves the sensors reading under 0.25%, air that clears very quickly, or a start before it has finished clearing, also locks Davy.
 - **Destroying the record.** Someone with root access can delete it. The machine stops, but the old lines are gone.
+- **A hacked screen running as root.** QNX's policy stops it freezing the recorder or writing to its memory, but not opening
+  files: it can open the recorder's heartbeat and could fake "still recording". `make cheat` on QNX fails on this, on purpose.
 - **A sensor that wears out between tests.** Davy finds out at the next gas test, up to a day later. If the machine is still
   running then, it keeps running: an old test only blocks the next start.
 - **A dishonest gas test.** Davy knows what the sensors read, not what was in the bottle. Gas just strong enough would make
@@ -178,8 +180,8 @@ flowchart LR
   tuning on real ones.
 - **A hacked sensor program.** The sensors still share a user with the safety program, so one could freeze it, which cuts the power,
   or fake what it reports to the record. Only the start button and the official's program are kept apart.
-- **A root program that QNX has given no type.** The policy holds back every typed program, even as root, but not
-  QNX's own services or its console. It cannot forge Davy's messages, but it can start a program *as* one of Davy's types, and then it
+- **A root program that QNX has given no type.** The policy keeps every typed program, even as root, away from Davy's
+  wires, signals and memory, though not its files. It does not hold back QNX's own services or its console. It cannot forge Davy's messages, but it can start a program *as* one of Davy's types, and then it
   can. A real product would give everything a type.
 - **Without the security policy,** any program running as root can order the power on. The Mac version has no policy.
 

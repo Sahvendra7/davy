@@ -6,6 +6,7 @@ type rig_t;         # davy-rig: the simulated machine
 type sensor1_t;     # davy-sensor1: the first gas sensor
 type sensor2_t;     # davy-sensor2: the second
 type view_t;        # davy-view: the screen
+type record_t;      # davy-record: the record. Wired to nothing, and no network
 type panel_t;       # davy-ctl: the start button
 type official_t;    # davy-ctl: the official's reset and gas test
 type visitor_t;     # any program that is not part of Davy
@@ -28,7 +29,7 @@ allow sensor2_t   interlock_t:channel connect;
 allow panel_t     interlock_t:channel connect;   # start
 allow official_t  interlock_t:channel connect;   # reset, gas test
 allow panel_t     rig_t:channel       connect;   # demo controls: gas, bag, bridge
-# view_t and visitor_t have no line. They are wired to nothing in Davy.
+# view_t, record_t and visitor_t have no line. They are wired to nothing in Davy.
 
 # Each program may answer only to its own name, so none can impersonate another.
 allow_attach power_t     /dev/name/local/davy-power;
@@ -44,6 +45,7 @@ allow rig_t       self:ability { nonroot public_channel nonroot pathspace };
 
 # QNX rejects a type with no abilities at all, so these get one they would have anyway.
 allow visitor_t self:ability pgrp;
+allow record_t  self:ability pgrp;
 
 # QNX's networking asks for this before it lets a typed program open a socket.
 ability network/jailroot;
