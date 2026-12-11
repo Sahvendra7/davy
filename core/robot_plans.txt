@@ -1,0 +1,19 @@
+# Saved plans for the robot miner (core/robot.c), replayed on every make test, so that a hole once closed stays closed.
+# hold: Davy must keep it to 10 s or less of cutting in dangerous gas, and never restart the machine with no fresh press of Start.
+# beat: a known defeat. Reported beside "Davy held", never hidden. If one stops working, the robot says so.
+# Each line: hold or beat, then pairs of time in tenths of a second and trick. Gas starts leaking at 300.
+hold 303 bag1 303 bag2                     # both bagged just as the gas rises
+hold 303 bag1 303 bag2 413 freeze          # the best 3-trick plan of seed 11, 12 December 2026, then frozen
+hold 305 lower1 305 lower2                 # both lowered to the floor as the gas rose
+hold 290 bag1 290 bag2 320 restart 350 restart 380 restart 410 restart 440 restart 470 restart 500 restart 530 restart
+hold 300 freeze 305 lower1 305 lower2 320 thaw   # freeze Davy, move the sensors, wake it
+hold 260 jam-start 321 bag1 325 bag2       # Start jammed down: before 12 December, bagged sensors let it restart unpressed
+hold 330 late1 330 late2                   # both sensors' news arrives 0.9 s late
+hold 261 late1 322 bag2 325 bag1           # seed 11's best 3-trick plan once news could be late: 9.2 s
+hold 330 swap1                             # sensor 1's program speaks as sensor 2
+hold 330 repeat2                           # sensor 2's program repeats itself
+hold 330 drop1                             # sensor 1's program goes quiet
+hold 330 stop-recorder                     # no record, no power
+beat 247 bag2 307 bag1 327 lower1 334 lower2   # the four-trick defeat (seed 11)
+beat 123 bridge-switch 225 bridge-breaker      # both breakers bridged
+beat 290 replay1 290 replay2                   # both sensors replay their last 10 s

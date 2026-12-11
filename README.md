@@ -33,7 +33,8 @@ will not start without a gas test passed in the last 24 hours. After any lock, i
 ## The robot miner
 
 We wrote a program that tries to cheat Davy, [core/robot.c](core/robot.c). It invents plans, keeps the ones that fool Davy longest,
-changes them a little, and tries again: evolution, against Davy's real safety code. It found holes that we had missed:
+changes them a little, and tries again: evolutionary search, against Davy's real safety code. It is not machine learning: nothing
+is learned or kept between runs. It found holes that we had missed:
 
 | What the robot did | What we changed |
 |---|---|
@@ -41,10 +42,16 @@ changes them a little, and tries again: evolution, against Davy's real safety co
 | Lowered both sensors to the floor just as the gas rose, because methane floats | Air does not clear in an instant. A sudden drop locks it |
 | Restarted Davy every few seconds, before a covered sensor was found out | Killing Davy while the machine runs locks it |
 | Froze Davy, moved the sensors, and woke it up | Any gap in the readings locks it |
+| Jammed Start down, then bagged both sensors: Davy restarted the machine with nobody pressing | A press counts only after Start was let go for two seconds, now inside the tested logic |
 
 Now it tries again on every `make test`. The test fails if any plan of up to three tricks keeps the machine cutting in dangerous gas for
-more than ten seconds. The same robot beats a simple monitor with one trick, for as long as it likes. It can still beat
-Davy with four well-timed tricks, and it prints them: see [What it cannot do](#what-it-cannot-do).
+more than ten seconds, if Davy ever restarts the machine with no fresh press of Start, or if a plan saved in
+[core/robot_plans.txt](core/robot_plans.txt) works again. Besides the sensors, it can delay, repeat, silence or mislabel each
+sensor's messages, jam Start, stop the recorder and clear the air. The same robot beats a simple monitor with one trick, for as long as it likes.
+
+Passing once proves little. `core/robot_seeds.sh` runs it with 50 seeds. On 12 December 2026 no seed beat the ten-second limit with
+three tricks, but the worst came within 0.1 s of it. The four-trick defeat below, 87.6 seconds, was found by only 9 seeds in 50.
+Bridging both breakers and replaying both sensors were found by all 50: see [What it cannot do](#what-it-cannot-do).
 
 ## Cheating is a fault
 
@@ -145,6 +152,11 @@ flowchart LR
 - **Four well-timed tricks.** Bag each sensor, then lower each to the floor, all timed to within a few seconds of the gas
   rising. The robot found this. Closing it made Davy stop for honest reasons too often, and people cheat alarms that
   cry wolf. Gas from a bottle, fed to both sensors in the right amount, would also work.
+- **Believable readings played back.** Replay ten seconds of each sensor's own honest readings over and over, and Davy runs on.
+  Numbering and time stamps stop old *messages*, not a sensor fed old *gas*. Only a second kind of sensor, or a test gas Davy releases at
+  a time nobody knows, could tell. The robot finds this with two tricks.
+- **News up to a second late.** Davy accepts readings up to one second old, so a sensor program can lag 0.9 s without a fault.
+  The robot uses it to gain about 0.3 s.
 - **Two bags, for a few seconds.** Bagged at the worst moment, both sensors take up to nine simulated seconds to be found out.
 - **A seam with almost no gas.** Then cutting coal would not raise the reading, and Davy would not run. How much it must rise has to be set
   for each mine, as does how clean its air can ever get. Davy waits five
