@@ -210,7 +210,7 @@ cheats() {
             pid=$(pidin -F %a -p davy-$n | tail -n 1); pid=${pid##* }
             $crew sh -c "kill -STOP $pid" 2>/dev/null; got "it cannot freeze davy-$n" $? 1
         done
-        for n in interlock rig record; do
+        for n in interlock rig; do # the record no longer publishes anything: see the screen's forged heartbeat below
             $crew sh -c "true 3<>/dev/shmem/davy-$n" 2>/dev/null; got "nor change what davy-$n reports" $? 1
             got "nor delete it" "$($crew sh -c "rm -f /dev/shmem/davy-$n 2>/dev/null || echo refused")" refused
         done
@@ -245,13 +245,15 @@ cheats() {
         $screen sh -c "kill -STOP $pid" 2>/dev/null; got "it cannot freeze the recorder" $? 1
         sig record CONT
         $screen sh -c "true 3<>/proc/$pid/as" 2>/dev/null; got "nor write to its memory" $? 1
-        $screen sh -c "true 3<>/dev/shmem/davy-record" 2>/dev/null; got "nor open its heartbeat to forge it" $? 1
         on -T view_t -u 801:801 sh -c "kill -STOP $pid" 2>/dev/null; got "nor freeze it as the screen's own user" $? 1
         sig record CONT
         on -T $RECORD_T -u 802:802 $BIN/davy-view web 8099 "$RECORD" >/dev/null 2>&1 & net=$!; sleep 2
         kill -0 $net 2>/dev/null; got "the recorder's type may not use the network" $? 1
         kill -KILL $net 2>/dev/null; wait $net 2>/dev/null
         sleep 4; check "and the machine never noticed" state=RUN why=none motor=1
+        sig record KILL; $screen $BIN/davy-cheat written & cheat=$!; sleep 4
+        check "the recorder is dead and the screen forges its heartbeat: the power still goes off" state=TRIP_FAULT why=no_record motor=0
+        wait $cheat; launch record $RECORD_T 10 "$RECORD"
     fi
 
     say "The record"

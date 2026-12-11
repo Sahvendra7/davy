@@ -14,7 +14,7 @@
 
 /* Pulse codes */
 enum { P_PERMIT = 1, P_ORDER, P_HEAD, P_READING1, P_READING2, P_MACHINE, P_START, P_RESET, P_GAS, P_SENSOR, P_BRIDGE,
-       P_SIMPLE_DEAD, P_TEST };
+       P_SIMPLE_DEAD, P_TEST, P_WRITTEN };
 
 /* Permits, orders and readings carry the time they were made, so old ones queued
  * behind a frozen program are worthless. Low 31 bits: the content. The time wraps after
@@ -43,10 +43,9 @@ void port_send(int peer, int code, int64_t value);         /* never waits; drops
 /* For the buttons. QNX refuses a pulse from another user, so this sends a message: it waits, up to a second. */
 void port_tell(int peer, int code, int64_t value);
 
-/* Published for the screen to read. The interlock reads two of them: its own old locks when it restarts,
- * and the record's pulse. Both can only keep the power off, never turn it on. */
+/* Published for the screen to read. The interlock reads one: its own old locks when it restarts, which can only
+ * keep the power off, never turn it on. */
 struct interlock_status { int64_t at; int state, gas, locks, fault, who, peak[2], took[2]; bool tested; };
-struct record_status { int64_t at; };
 struct rig_status { int64_t at; int air, gas, sensor, other, motor, cheat, bridge, simple; };
 void *shm_publish(const char *name, size_t size);
 bool shm_peek(const char *name, void *copy, size_t size);

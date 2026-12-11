@@ -1,5 +1,6 @@
 /* The record. It watches the safety program and writes down what it did, in a file the crew cannot edit.
- * If it stops writing, the interlock stops the machine. */
+ * It tells the interlock, in a message QNX says came from the recorder, that it is still writing.
+ * If it stops, the interlock stops the machine. */
 #include "port.h"
 #include <stdio.h>
 #include <time.h>
@@ -24,14 +25,14 @@ int main(int argc, char **argv)
     bool broken = false;
     if (argc != 2) { fputs("davy-record FILE\n", stderr); return 2; }
 
-    struct record_status *beat = shm_publish(RECORD, sizeof *beat);
+    int interlock = port_peer(INTERLOCK);
     /* shortcut: the file grows for ever, about 40 bytes a line; rotate it if that ever matters */
     for (;; usleep(TICK_MS * 1000)) {
         struct interlock_status i = { 0 };
         int64_t now = now_ms();
         int s = shm_peek(INTERLOCK, &i, sizeof i) && now - i.at < STALE_MS ? i.state : DEAD;
         if (s == CHECK || s == CHECK2 || s == last) {
-            if (!broken && access(argv[1], W_OK) == 0) beat->at = now;
+            if (!broken && access(argv[1], W_OK) == 0) port_tell(interlock, P_WRITTEN, now);
             continue;
         }
         char why[128];

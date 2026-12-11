@@ -121,7 +121,7 @@ flowchart LR
   INT -.->|shared memory| VIEW["davy-view<br/>read-only screen"]
   RIG -.->|shared memory| VIEW
   INT -.->|shared memory| REC["davy-record<br/>the record"]
-  REC -.->|still writing| INT
+  REC -->|still writing| INT
   CHEAT["davy-cheat"] --x|refused by the kernel| PWR
 ```
 
@@ -163,8 +163,9 @@ flowchart LR
   seconds for the rise, which suits the simulation. In the Polish mine it seems to have taken about ten minutes.
 - **False alarms.** A bottle that leaves the sensors reading under 0.25%, air that clears very quickly, or a start before it has finished clearing, also locks Davy.
 - **Destroying the record.** Someone with root access can delete it. The machine stops, but the old lines are gone.
-- **A hacked screen running as root.** QNX's policy stops it freezing the recorder or writing to its memory, but not opening
-  files: it can open the recorder's heartbeat and could fake "still recording". `make cheat` on QNX fails on this, on purpose.
+- **A hacked screen running as root.** QNX's policy stops it freezing the recorder, writing to its memory or faking its
+  "still writing" message, which Davy checks came from the recorder's own type. But typed or not, root can open files, so it
+  could change or delete the record itself.
 - **A sensor that wears out between tests.** Davy finds out at the next gas test, up to a day later. If the machine is still
   running then, it keeps running: an old test only blocks the next start.
 - **A dishonest gas test.** Davy knows what the sensors read, not what was in the bottle. Gas just strong enough would make

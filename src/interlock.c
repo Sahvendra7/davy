@@ -12,6 +12,7 @@ int main(void)
     port_only(P_START, "panel_t");
     port_only(P_RESET, "official_t");
     port_only(P_TEST, "official_t");
+    port_only(P_WRITTEN, "record_t"); /* only the recorder may say that it is still writing */
     int power = port_peer(POWER), code;
     struct interlock_status old = { 0 };
     shm_peek(INTERLOCK, &old, sizeof old);
@@ -26,8 +27,6 @@ int main(void)
     for (;;) {
         int64_t now = now_ms();
         if (now >= next) {
-            struct record_status record = { 0 };
-            if (shm_peek(RECORD, &record, sizeof record) && record.at > written && record.at <= now) written = record.at;
             d.recorded = now - written < RECORD_MS;
             enum davy_state was = d.state, s = davy_tick(&d, now, start, reset, test);
             port_send(power, P_PERMIT, stamp(now, davy_permit(s)));
@@ -42,6 +41,7 @@ int main(void)
         if (code == P_START) start = true; /* davy_tick() ignores a button that was not let go */
         if (code == P_RESET) reset = true;
         if (code == P_TEST) test = true;
+        if (code == P_WRITTEN && value > written && value <= now_ms()) written = value; /* never from the future */
         if (code == P_READING1 || code == P_READING2 || code == P_MACHINE) {
             int b = stamp_bits(value), who = code == P_READING1 ? SENSOR_1 : code == P_READING2 ? SENSOR_2 : MACHINE;
             davy_hear(&d, who, b & READ_VALUE, b >> READ_COUNT & COUNT_MASK, stamp_time(value));

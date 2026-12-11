@@ -128,5 +128,6 @@ void port_tell(int peer, int code, int64_t value)
     uint64_t second = 1000000000;
     if (!port_ready(peer)) return;
     TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &second, NULL);
-    MsgSend(peers[peer].coid, &m, sizeof m, NULL, 0);
+    /* A long-lived sender (the recorder) must reconnect after the receiver restarts. A timeout is not a broken line. */
+    if (MsgSend(peers[peer].coid, &m, sizeof m, NULL, 0) == -1 && errno != ETIMEDOUT) peers[peer].broken = true;
 }
