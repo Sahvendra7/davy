@@ -1,0 +1,429 @@
+/* Runs the logic against a pretend machine. "--trace" prints random runs for web/parity.mjs. */
+#include "davy.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static int failures;
+#define OK(x) ((x) ? (void)0 : (void)(failures++, printf("FAIL line %d: %s\n", __LINE__, #x)))
+
+static struct davy d;
+static int64_t now;
+static int gas, skew, air;       /* skew: how far the first sensor reads below the truth */
+static int cutting, share;       /* gas that cutting coal sets free, and the percentage of it all the sensors see */
+static bool stuck, stuck2, bag, deaf, deaf2, bridge, bridge2, unplugged, breaker_stuck, switch_stuck, sudden;
+static bool press_test;
+static bool numb;                /* the current sensor is dead, and says the motor never runs */
+
+static int closed(void)
+{
+    return davy_permit(d.state) & ~(breaker_stuck ? PERMIT_BREAKER : 0) & ~(switch_stuck ? PERMIT_SWITCH : 0);
+}
+
+static bool motor(void)
+{
+    return ((closed() & PERMIT_SWITCH) || bridge) && ((closed() & PERMIT_BREAKER) || bridge2);
+}
+
+/* Air clears by 20 at a time, at most, unless a test says otherwise. */
+static void blow(void)
+{
+    int target = gas + (motor() ? cutting : 0);
+    air = sudden || air - target < 20 ? target : air - 20;
+}
+
+static enum davy_state go(int ms, bool start, bool reset)
+{
+    static int wobble, seen, other;
+    for (int t = 0; t < ms; t += TICK_MS) {
+        now += TICK_MS;
+        wobble ^= 1;
+        blow();
+        if (!bag && !stuck) seen = (deaf ? gas : air) * share / 100 - skew + wobble;
+        if (!bag && !stuck2) other = (deaf2 ? gas : air) * share / 100 + wobble;
+        if (!unplugged) davy_reading(&d, seen, other, motor() && !numb, closed(), now);
+        davy_tick(&d, now, start && t == 0, reset && t == 0, press_test);
+        press_test = false;
+    }
+    return d.state;
+}
+
+/* An official asks for a test, puts a known gas on both sensors, and takes it off again. */
+static void gas_test(int strength)
+{
+    press_test = true;
+    go(100, false, false);
+    gas = strength;
+    go(3000, false, false);
+    gas = 40;
+    go(3000, false, false);
+}
+
+/* The same, with a gas that takes this long to reach full strength. */
+static void slow_test(int ms)
+{
+    press_test = true;
+    go(100, false, false);
+    for (int t = 0; t < ms; t += TICK_MS) { gas = 40 + (TEST_GAS - 40) * t / ms; go(TICK_MS, false, false); }
+    gas = 40;
+    go(3000, false, false);
+}
+
+static void fresh(void)
+{
+    now += 100000;
+    gas = air = 40;
+    skew = 0;
+    cutting = 40;
+    share = 100;
+    stuck = stuck2 = bag = deaf = deaf2 = bridge = bridge2 = unplugged = breaker_stuck = switch_stuck = sudden = numb = false;
+    davy_init(&d, now);
+    go(300, false, false);
+    gas_test(TEST_GAS);
+}
+
+static void running(void)
+{
+    fresh();
+    OK(go(2000, true, false) == RUN && motor());
+}
+
+/* Nothing but a reset gets it out of this. */
+static void locked(enum davy_state s, enum davy_fault f)
+{
+    OK(d.state == s && !motor());
+    OK(s != TRIP_FAULT || d.fault == f);
+    gas = 40;
+    skew = 0;
+    share = 100;
+    stuck = stuck2 = bag = deaf = deaf2 = bridge = bridge2 = unplugged = breaker_stuck = switch_stuck = numb = false;
+    d.recorded = true;
+    OK(go(4000, true, false) == s);
+    if (s == TRIP_FAULT && d.state == s && go(200, false, true) == s) go(200, false, true); /* the cliff back down */
+    else if (s != TRIP_FAULT) go(200, false, true);
+    OK(go(3000, true, false) == LOCKED && !motor());                /* whatever it was, test the sensors again */
+    gas_test(TEST_GAS);
+    OK(go(3000, true, false) == RUN && motor());
+}
+
+static void failed_test(void)
+{
+    OK(!davy_tested(&d, now));
+    go(TEST_MS, true, false);
+    locked(TRIP_FAULT, FAILED_TEST);
+}
+
+static void test_gas(void)
+{
+    fresh(); davy_init(&d, now); go(300, false, false);
+    OK(!davy_tested(&d, now) && go(3000, true, false) == LOCKED);   /* never tested, so it will not start */
+    gas_test(TEST_GAS); OK(d.state == LOCKED && davy_tested(&d, now)); OK(go(2000, true, false) == RUN && motor());
+
+    /* A worn-out sensor still moves, and agrees with another one just as worn. Only a known gas finds it. */
+    fresh(); share = 67; gas_test(TEST_GAS); failed_test();
+    fresh(); gas_test(TEST_PASS); OK(davy_tested(&d, now));
+    fresh(); davy_init(&d, now); go(300, false, false); gas_test(TEST_PASS - 2); failed_test();
+    fresh(); skew = 10; gas_test(TEST_PASS + 5); failed_test();     /* one bad one is enough */
+    fresh(); skew = -10; gas_test(TEST_PASS - 5); failed_test();    /* whichever it is */
+
+    /* Reading far too much is wrong too. Or the bottle is too strong, which would hide a worn one. */
+    fresh(); gas_test(400); failed_test();
+    fresh(); gas_test(TEST_TOP - 1); OK(davy_tested(&d, now));      /* the flicker adds one */
+    fresh(); gas_test(TEST_TOP); failed_test();
+    fresh(); skew = -30; gas_test(TEST_GAS); failed_test();         /* one is enough */
+
+    /* A blocked one gets there too late. */
+    fresh(); davy_init(&d, now); go(300, false, false); slow_test(36000);
+    OK(davy_tested(&d, now) && d.took[0] > 26000 && d.took[0] < 29000 && d.peak[0] >= TEST_PASS);
+    fresh(); slow_test(44000); failed_test();
+
+    fresh(); press_test = true; go(1000, false, false); failed_test();   /* no gas */
+    fresh(); press_test = true; go(100, false, false); gas = TEST_GAS; go(3000, false, false); failed_test(); /* left on */
+
+    /* What would look like cheating at any other time */
+    fresh(); davy_init(&d, now); go(300, false, false); sudden = true; gas_test(TEST_GAS);
+    OK(davy_tested(&d, now) && d.state == LOCKED);
+    fresh(); davy_init(&d, now); go(300, false, false); press_test = true; go(100, false, false); gas = TEST_GAS; skew = 100;
+    go(4000, false, false); skew = 0; go(1000, false, false); gas = 40; go(3000, false, false);
+    OK(davy_tested(&d, now) && d.state == LOCKED);
+
+    /* The power stays off, and real trouble still counts. */
+    fresh(); press_test = true; OK(go(100, false, false) == TEST); OK(go(5000, true, false) == TEST && !motor());
+    bridge = bridge2 = true; OK(go(1000, false, false) == TAMPER);
+    fresh(); press_test = true; go(100, false, false); gas = 600; go(1000, false, false); gas = 40;
+    go(3000, false, false); locked(TRIP_HIGH, NO_FAULT);
+    fresh(); press_test = true; go(100, false, false); unplugged = true; go(1500, false, false); locked(TRIP_FAULT, SILENT);
+
+    /* When it may start */
+    running(); press_test = true; OK(go(1000, false, false) == RUN);
+    fresh(); gas = 100; go(100, false, false); press_test = true; OK(go(1000, false, false) == LOCKED);
+    running(); d.recorded = false; go(100, false, false); d.recorded = true; press_test = true;
+    OK(go(1000, false, false) == TRIP_FAULT);
+    running(); gas = 300; go(500, false, false); gas = 40; go(4000, false, false); gas_test(TEST_GAS);
+    OK(d.state == LOCKED && davy_tested(&d, now));
+
+    /* It wears off, but never stops a machine that is already running. */
+    now += TEST_LASTS_MS;
+    fresh(); d.t_test = now - TEST_LASTS_MS; OK(davy_tested(&d, now)); OK(!davy_tested(&d, now + 1) && go(3000, true, false) == LOCKED);
+    running(); d.t_test = now - TEST_LASTS_MS; OK(go(3000, false, false) == RUN);
+    running(); gas = 200; go(500, false, false); gas = 40; go(4000, false, false);
+    OK(go(3000, true, false) == RUN);                               /* ordinary gas does not spoil it */
+}
+
+/* Each sensor has a program of its own, and so does the machine. Here they are, talking to Davy at their own pace. */
+static int count[SOURCES], says[SOURCES];
+
+static enum davy_state talk(int ms, int quiet, bool start, bool reset)
+{
+    for (int t = 0; t < ms; t += TICK_MS) {
+        now += TICK_MS;
+        for (int i = 0; i < SOURCES; i++) {
+            count[i] = (count[i] + 1) & COUNT_MASK;
+            int bits = i == MACHINE ? motor() | closed() << 1 : says[i] + count[i] % 2;
+            if (!(quiet & 1 << i)) davy_hear(&d, i, bits, count[i], now);
+        }
+        davy_tick(&d, now, start && t == 0, reset && t == 0, false);
+    }
+    return d.state;
+}
+
+static void talking(void)
+{
+    now += 100000;
+    bridge = bridge2 = breaker_stuck = switch_stuck = false;
+    davy_init(&d, now);
+    says[0] = says[1] = 40;
+    talk(300, 0, false, false);
+    d.t_test = now;
+    OK(talk(1500, 0, true, false) == RUN && motor());
+    says[0] = says[1] = 85;
+    talk(100, 0, false, false);
+}
+
+static void silent(int quiet, int who)
+{
+    talking(); OK(talk(900, quiet, false, false) == RUN);
+    OK(talk(400, quiet, false, false) == TRIP_FAULT && d.fault == SILENT && d.who == who && !motor());
+    OK(talk(5000, 0, true, false) == TRIP_FAULT && d.who == who);   /* back again, but somebody must look */
+}
+
+static void out_of_step(int who, int jump)
+{
+    talking(); count[who - 1] += jump;
+    OK(talk(100, 0, false, false) == TRIP_FAULT && d.fault == OUT_OF_STEP && d.who == who && !motor());
+}
+
+static void programs(void)
+{
+    silent(1 << 0, 1); silent(1 << 1, 2); silent(1 << MACHINE, 3);
+    silent(1 << 0 | 1 << 1, 0); silent(7, 0);                       /* not just one of them: blame nobody */
+
+    /* Every message is numbered. One sent twice, left out, or slipped in by somebody else, shows. */
+    out_of_step(1, -1); out_of_step(2, -1); out_of_step(3, -1); out_of_step(1, 1); out_of_step(2, 1000);
+    talking(); count[0] = count[1] = COUNT_MASK - 5;
+    d.heard[0].count = d.heard[1].count = COUNT_MASK - 5; OK(talk(2000, 0, false, false) == RUN); /* the numbers run out */
+    talking(); davy_hear(&d, 1, 85, count[1], now); davy_tick(&d, now, false, false, false); OK(d.fault == OUT_OF_STEP);
+    talking(); davy_recover(&d, now, LOCKED, 0); count[0] += 77; talk(300, 0, false, false); OK(d.state == LOCKED); /* Davy is new */
+
+    /* Old news under a new number is still old news, and news from the future is a lie. */
+    talking(); for (int i = 0; i < 12; i++) { davy_hear(&d, 1, 85 + i % 2, count[1] + 1, now - 1400); talk(100, 1 << 1, false, false); }
+    OK(d.state == TRIP_FAULT && d.fault == SILENT && d.who == 2);
+    talking(); davy_hear(&d, 0, 85, ++count[0], now + 9999); OK(davy_tick(&d, now, false, false, false) == TRIP_FAULT);
+
+    talking(); int before = d.count; talk(500, 0, false, false); OK(d.count == (before + 5) % FALL_WINDOW); /* all three make one reading */
+    talking(); talk(700, 1 << 1, false, false); d.recorded = false; talk(100, 1 << 1, false, false); OK(d.fault == NO_RECORD && d.who == 0);
+
+    /* Either of them can stop it. */
+    talking(); says[0] = 300; OK(talk(300, 0, false, false) == TRIP_GAS && !motor());
+    talking(); says[1] = 300; OK(talk(300, 0, false, false) == TRIP_GAS && !motor());
+    talking(); says[1] = 600; OK(talk(300, 0, false, false) == TRIP_HIGH && !motor());
+    talking(); davy_hear(&d, 0, 600, ++count[0], now); OK(talk(300, 0, false, false) == TRIP_HIGH); /* gone before the rest reported */
+    /* The gas limit waits for nobody: not for a sensor that has yet to report, nor for a second opinion. */
+    for (int i = SENSOR_1; i <= SENSOR_2; i++) {
+        talking(); davy_hear(&d, i, 300, ++count[i], now); davy_hear(&d, i, 85, ++count[i], now);
+        OK(davy_tick(&d, now, false, false, false) == TRIP_GAS);
+        talking(); davy_hear(&d, i, 300, ++count[i], now); OK(talk(100, 0, false, false) == TRIP_GAS);
+        talking(); says[i] = 300; OK(talk(100, 1 << !i, false, false) == TRIP_GAS && !motor());
+        talking(); says[i] = GAS_TRIP - 2; OK(talk(100, 1 << !i, false, false) == RUN);
+    }
+    talking(); bridge = bridge2 = true; says[0] = 300; OK(talk(1500, 0, false, false) == TAMPER);
+    talking(); OK(!(d.locks) && d.seen[1] >= 85 && d.seen[1] <= 86);
+}
+
+static void tests(void)
+{
+    fresh(); OK(d.state == LOCKED && !motor());
+    OK(go(5000, false, false) == LOCKED);                         /* never starts by itself */
+    running(); OK(go(60000, false, false) == RUN);
+
+    running(); gas = 100; OK(go(5000, false, false) == RUN);      /* a small puff must not trip */
+    gas = 158; OK(go(5000, false, false) == RUN);
+    gas = 40; OK(go(5000, false, false) == RUN);
+    gas = 159; OK(go(200, false, false) == TRIP_GAS && !motor());
+    gas = 40;  OK(go(5000, false, false) == TRIP_GAS);            /* stays off */
+    OK(go(2000, true, false) == RUN);                             /* but the crew may start it again */
+    fresh(); gas = 150; OK(go(100, true, false) == LOCKED);       /* too much gas to start */
+    fresh(); go(100, true, false); gas = 150; OK(go(2000, false, false) == LOCKED);
+
+    /* 5% or more: the sensor may read low from now on, so clean air proves nothing until a reset */
+    running(); gas = 458; go(1000, false, false); gas = 40; OK(go(4000, true, false) == RUN || d.state == TRIP_GAS);
+    OK(!(d.locks & 1 << TRIP_HIGH));
+    running(); gas = 499; go(1000, false, false); gas = 40; go(4000, false, false); locked(TRIP_HIGH, NO_FAULT);
+    running(); gas = 600; go(1000, false, true); gas = 40;        /* reset too early */
+    go(4000, true, false); locked(TRIP_HIGH, NO_FAULT);
+    running(); davy_reading(&d, 600, 600, true, 3, now + 1);      /* gone again before the next tick */
+    go(3000, true, false); OK(d.state == TRIP_HIGH && !motor());
+
+    /* the first sensor is bagged or blown with clean air: the second one tells on it */
+    running(); gas = 300; sudden = true; skew = 290; go(200, false, false); OK(!motor());  /* believe the bad news */
+    running(); gas = 600; skew = 590; go(200, false, false); OK(d.state == TRIP_HIGH);
+    fresh(); gas = 150; for (int i = 0; i < 4; i++) { skew = 15 * i + 15; go(100, false, false); } OK(go(2800, true, false) == LOCKED);
+    OK(go(400, true, false) == TRIP_FAULT); locked(TRIP_FAULT, DIFFER);
+    running(); skew = -60; OK(go(2500, false, false) == RUN);     /* either may be the low one */
+    OK(go(700, false, false) == TRIP_FAULT); locked(TRIP_FAULT, DIFFER);
+    running(); gas = 100; skew = -50; OK(go(9000, false, false) == RUN); /* small differences are normal */
+    running(); skew = -100; go(2500, false, false); skew = -50; go(200, false, false); skew = -20; go(300, false, false);
+    skew = -100; OK(go(2500, false, false) == TRIP_FAULT && d.fault == FELL); /* ...but not a sudden drop */
+
+    running(); stuck = true; OK(go(2900, false, false) == RUN);   /* one flat line is enough */
+    OK(go(300, false, false) == TRIP_FAULT); locked(TRIP_FAULT, STUCK);
+    running(); stuck2 = true; go(3200, false, false); locked(TRIP_FAULT, STUCK);
+    running(); davy_reading(&d, 41, -1, true, 3, now + 1);
+    OK(davy_tick(&d, now + 1, false, false, false) == TRIP_FAULT);       /* below zero */
+    running(); davy_reading(&d, -1, 41, true, 3, now + 1);
+    OK(davy_tick(&d, now + 1, false, false, false) == TRIP_FAULT);
+    running(); bag = true; gas = 300; OK(go(2900, false, false) == RUN);
+    OK(go(300, false, false) == TRIP_FAULT && !motor());
+
+    running(); bridge = true; OK(go(3000, false, false) == RUN);  /* cheat 2: bridge one, or the other */
+    gas = 300; go(100, false, false); OK(d.state == TRIP_GAS && !motor());
+    gas = 40; go(5000, false, false); OK(go(3000, true, false) == TAMPER); locked(TAMPER, NO_FAULT);
+    running(); bridge2 = true; OK(go(3000, false, false) == RUN);
+    gas = 300; go(100, false, false); OK(d.state == TRIP_GAS && !motor());
+    gas = 40; go(5000, false, false); OK(go(3000, true, false) == TAMPER); locked(TAMPER, NO_FAULT);
+    running(); bridge = bridge2 = true; gas = 300;                /* both: can only report it */
+    OK(go(1000, false, false) == TAMPER && motor());
+    running(); bridge = true; gas = 300; go(100, false, false); gas = 40; go(4000, false, false); /* worst first */
+    OK(go(3000, true, false) == TAMPER); bridge = false; gas = 600; go(1000, false, false); gas = 40;
+    go(5000, false, true); OK(d.state == TRIP_HIGH);
+
+    /* Cutting coal sets gas free. Sensors that do not notice are covered, whatever the trick. */
+    fresh(); share = 70; go(2000, true, false); cutting = 36; OK(go(30000, false, false) == RUN);
+    running(); cutting = 20; go(10000, false, false); OK(d.state == TRIP_FAULT && d.fault == BLIND); locked(TRIP_FAULT, BLIND);
+    running(); cutting = 27; OK(go(10000, false, false) == RUN);
+    fresh(); deaf = true; go(10000, true, false); locked(TRIP_FAULT, BLIND);  /* one is enough */
+    fresh(); deaf2 = true; go(10000, true, false); locked(TRIP_FAULT, BLIND);
+    running(); go(8000, false, false); cutting = 20; go(2500, false, false); cutting = 40;
+    go(500, false, false); cutting = 20; OK(go(2500, false, false) == RUN); /* short dips are normal */
+    fresh(); share = 65; OK(go(5000, false, false) == LOCKED);
+    fresh(); share = 60; go(200, false, false); locked(TRIP_FAULT, BLIND);   /* cleaner than this mine ever is */
+
+    /* Air does not clear in an instant. The robot miner lowered both sensors just as the gas rose. */
+    running(); go(8000, false, false); share = 40; OK(go(200, false, false) == TRIP_FAULT); locked(TRIP_FAULT, FELL);
+    fresh(); gas = 150; go(1000, false, false); skew = 35; go(100, false, false); locked(TRIP_FAULT, FELL);
+    /* Nor does it clear steadily for long. It bagged both, so the readings fell while the gas rose. */
+    running(); go(5000, false, false); cutting = 118; go(2000, false, false);
+    for (int i = 0; i < 80; i++) { cutting -= 1; go(100, false, false); }
+    OK(d.state == TRIP_FAULT && d.fault == FELL);
+
+    /* It restarted Davy every few seconds, before the sensors could be found out. */
+    running(); davy_recover(&d, now, RUN, 0); go(1000, true, false); locked(TRIP_FAULT, KILLED);
+    running(); davy_recover(&d, now, TRIP_GAS, 0); OK(go(3000, true, false) == LOCKED);  /* nor does a restart pass the gas test */
+    gas_test(TEST_GAS); OK(go(3000, true, false) == RUN);
+    running(); davy_recover(&d, now, TRIP_FAULT, 1 << TRIP_FAULT); go(3000, true, false); locked(TRIP_FAULT, NO_FAULT);
+    running(); davy_recover(&d, now, LOCKED, 1 << TRIP_HIGH); go(3000, true, false); locked(TRIP_HIGH, NO_FAULT);
+
+    running(); d.recorded = false; go(100, false, false); locked(TRIP_FAULT, NO_RECORD);
+    running(); unplugged = true; OK(go(1000, false, false) == RUN);
+    go(200, false, false); locked(TRIP_FAULT, SILENT);
+    fresh(); breaker_stuck = true; OK(go(2000, true, false) == CHECK);
+    go(2000, false, false); locked(TRIP_FAULT, NO_PROOF);         /* no proof, no power */
+    fresh(); switch_stuck = true; OK(go(2000, true, false) == CHECK2);
+    go(3000, false, false); locked(TRIP_FAULT, NO_PROOF);
+
+    /* A dead current sensor would hide a bridged breaker. If the machine has power, it must show some current. */
+    fresh(); numb = true; OK(go(3000, true, false) == RUN); go(3000, false, false); locked(TRIP_FAULT, NO_PROOF);
+    fresh(); numb = bridge = true; go(6000, true, false); OK(d.state == TRIP_FAULT && d.fault == NO_PROOF && !motor());
+    running(); go(8000, false, false); numb = true; OK(go(2500, false, false) == RUN); go(1000, false, false); locked(TRIP_FAULT, NO_PROOF);
+    fresh(); numb = true; cutting = 0; go(15000, true, false); locked(TRIP_FAULT, NO_PROOF); /* idle: do not blame the sensors */
+    fresh(); numb = true; cutting = 0; go(3000, true, false); numb = false; cutting = 40; OK(go(20000, false, false) == RUN);
+    /* A current that comes and goes must not give covered sensors more time. */
+    fresh(); deaf = deaf2 = true; go(2000, true, false);
+    for (int i = 0; i < 4; i++) { numb = true; go(100, false, false); numb = false; go(2000, false, false); }
+    locked(TRIP_FAULT, BLIND);
+
+    running(); now += 5000; davy_reading(&d, 81, 81, true, 3, now - 5000);
+    OK(davy_tick(&d, now, false, false, false) == TRIP_FAULT);           /* frozen, then woken on old news */
+    running(); now += 5000; davy_reading(&d, 81, 81, true, 3, now);
+    OK(davy_tick(&d, now, false, false, false) == TRIP_FAULT && d.fault == SILENT); /* ...or on fresh news */
+    running(); for (gas = 150; gas > 40; gas--) OK(go(500, false, false) == RUN); /* gas clearing slowly */
+    running(); davy_reading(&d, 81, 81, true, 3, now + 9999);
+    OK(davy_tick(&d, now + 100, false, false, false) == TRIP_FAULT);     /* reading from the future */
+    running(); davy_reading(&d, GAS_MAX + 1, GAS_MAX + 1, true, 3, now + 1);
+    OK(davy_tick(&d, now + 1, false, false, false) == TRIP_HIGH);
+
+    for (int s = LOCKED; s <= TAMPER; s++) OK((davy_permit(s) == 3) == (s == RUN));
+    OK(davy_permit(CHECK) == PERMIT_BREAKER && davy_permit(CHECK2) == PERMIT_SWITCH);
+}
+
+#define ONE_IN(n) (rand() % ((n) * calm) == 0)
+
+static void trace(void)
+{
+    srand(1815);
+    for (int run = 0; run < 400; run++) {
+        bool slow = run % 10 == 1;                /* test gas that creeps up, for about as long as a sensor may take */
+        int calm = slow ? 2000 : 1 + run % 4 * 6; /* some runs are chaos, some nearly normal */
+        fresh();
+        breaker_stuck = run % 10 == 0;
+        numb = run % 20 == 3;
+        skew = run % 5 ? 0 : 5;
+        printf("i %lld\n", (long long)now);
+        davy_init(&d, now);
+        int test_at = run % 8 ? 4 : -1, steps = slow ? 800 : 300, off = test_at + (slow ? 450 : 40);
+        int strength = run % 3 == 1 ? TEST_GAS : (run % 3 ? TEST_TOP : TEST_PASS) - 6 + run % 12; /* some are only just right */
+        for (int n = 0; n < steps; n++) {
+            if (n == test_at + 1 && !slow) gas = strength;
+            if (n > test_at && n < off && slow) gas = 40 + (TEST_GAS - 40) * n / (370 + run / 10);
+            if (n == off) gas = 40;
+            if (ONE_IN(80)) {
+                printf("k %lld %d %d\n", (long long)now, d.state, d.locks);
+                davy_recover(&d, now, d.state, d.locks);
+            }
+            if (ONE_IN(25)) gas = rand() % 10 ? rand() % 260 - 1 : 490 + rand() % 20;
+            if (ONE_IN(60)) bag = !bag;
+            if (ONE_IN(60)) stuck = !stuck;
+            if (ONE_IN(50)) bridge = !bridge;
+            if (ONE_IN(60)) bridge2 = !bridge2;
+            if (ONE_IN(60)) deaf = !deaf;
+            if (ONE_IN(60)) unplugged = !unplugged;
+            if (ONE_IN(80)) now += rand() % 1500;
+            now += TICK_MS;
+            if (ONE_IN(40)) skew = rand() % 3 ? 0 : rand() % 120 - 20;
+            int air = gas + (motor() && !deaf ? cutting : 0), h = bag ? gas : air + n % 2, g = stuck ? gas : h - skew;
+            if (ONE_IN(60)) numb = !numb;
+            bool m = motor() && !numb;
+            int b = closed();
+            int64_t at = now - (!ONE_IN(30) ? 0 : rand() % 2000);
+            if (!unplugged) {
+                davy_reading(&d, g, h, m, b, at);
+                printf("r %d %d %d %d %lld\n", g, h, m, b, (long long)at);
+            }
+            if (ONE_IN(100)) d.recorded = !d.recorded;
+            bool start = rand() % 8 == 0, reset = rand() % 20 == 0, test = n == test_at || ONE_IN(60);
+            davy_tick(&d, now, start, reset, test);
+            printf("t %lld %d %d %d %d %d %d %d\n", (long long)now, start, reset, test, d.state, d.fault, d.recorded,
+                   davy_tested(&d, now));
+        }
+    }
+}
+
+int main(int argc, char **argv)
+{
+    if (argc > 1 && !strcmp(argv[1], "--trace")) { trace(); return 0; }
+    tests();
+    test_gas();
+    programs();
+    puts(failures ? "core: FAILED" : "core: all tests pass");
+    return failures != 0;
+}

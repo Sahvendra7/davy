@@ -1,0 +1,53 @@
+/* The only operating system calls Davy's programs need.
+ * port_qnx.c is the real one. port_posix.c lets you try Davy on a Mac or Linux machine. */
+#ifndef PORT_H
+#define PORT_H
+#include "davy.h"
+#include <stddef.h>
+
+#define POWER "davy-power"
+#define INTERLOCK "davy-interlock"
+#define RIG "davy-rig"
+#define RECORD "davy-record"
+#define SENSOR1 "davy-sensor1"
+#define SENSOR2 "davy-sensor2"
+
+/* Pulse codes */
+enum { P_PERMIT = 1, P_ORDER, P_HEAD, P_READING1, P_READING2, P_MACHINE, P_START, P_RESET, P_GAS, P_SENSOR, P_BRIDGE,
+       P_SIMPLE_DEAD, P_TEST };
+
+/* Permits, orders and readings carry the time they were made, so old ones queued
+ * behind a frozen program are worthless. Low 31 bits: the content. The time wraps after
+ * 49 days without a reboot, and then nothing is fresh, so the power goes off. */
+static inline int64_t stamp(int64_t now, int bits) { return (int64_t)((uint64_t)now << 31) | bits; }
+static inline int64_t stamp_time(int64_t v) { return v >> 31; }
+static inline int stamp_bits(int64_t v) { return (int)(v & 0x7fffffff); }
+static inline bool stamp_fresh(int64_t v, int64_t now)
+{
+    return now - stamp_time(v) >= 0 && now - stamp_time(v) <= STALE_MS;
+}
+/* What each message holds: gas, or the machine's motor and breakers; then its number. */
+enum { READ_VALUE = 0x3fff, READ_COUNT = 14 };
+
+/* What has been done to the first gas sensor, or to both */
+enum { SENSOR_OK, SENSOR_BAGGED, SENSOR_CLEAN_AIR, SENSOR_STUCK, BOTH_BAGGED, BOTH_LOWERED, BOTH_WORN };
+
+int64_t now_ms(void);
+void port_open(const char *name);                          /* be reachable under this name   */
+/* On QNX, ignores this message unless the kernel says it came from a program of this type. */
+void port_only(int code, const char *type);
+bool port_wait(int64_t until, int *code, int64_t *value);  /* false when the time is up      */
+int port_peer(const char *name);                           /* connects in the background     */
+bool port_ready(int peer);
+void port_send(int peer, int code, int64_t value);         /* never waits; drops if no peer  */
+/* For the buttons. QNX refuses a pulse from another user, so this sends a message: it waits, up to a second. */
+void port_tell(int peer, int code, int64_t value);
+
+/* Published for the screen to read. The interlock reads two of them: its own old locks when it restarts,
+ * and the record's pulse. Both can only keep the power off, never turn it on. */
+struct interlock_status { int64_t at; int state, gas, locks, fault, who, peak[2], took[2]; bool tested; };
+struct record_status { int64_t at; };
+struct rig_status { int64_t at; int air, gas, sensor, other, motor, cheat, bridge, simple; };
+void *shm_publish(const char *name, size_t size);
+bool shm_peek(const char *name, void *copy, size_t size);
+#endif

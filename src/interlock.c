@@ -1,0 +1,51 @@
+/* Decides whether the machine may have power. It listens and it sends; it never waits on anyone. */
+#include "port.h"
+#include <stdio.h>
+
+int main(void)
+{
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    port_open(INTERLOCK);
+    port_only(P_READING1, "sensor1_t");
+    port_only(P_READING2, "sensor2_t");
+    port_only(P_MACHINE, "rig_t");
+    port_only(P_START, "panel_t");
+    port_only(P_RESET, "official_t");
+    port_only(P_TEST, "official_t");
+    int power = port_peer(POWER), code;
+    struct interlock_status old = { 0 };
+    shm_peek(INTERLOCK, &old, sizeof old);
+    struct interlock_status *screen = shm_publish(INTERLOCK, sizeof *screen);
+    struct davy d;
+    int64_t value, next = 0, written = now_ms(), pressed = written;
+    davy_recover(&d, written, old.state, old.locks);
+    if (old.state != RUN) { d.fault = old.fault; d.who = old.who; }
+    bool start = false, reset = false, test = false;
+    printf("interlock: %s\n", davy_name(d.state));
+
+    for (;;) {
+        int64_t now = now_ms();
+        if (now >= next) {
+            struct record_status record = { 0 };
+            if (shm_peek(RECORD, &record, sizeof record) && record.at > written && record.at <= now) written = record.at;
+            d.recorded = now - written < RECORD_MS;
+            enum davy_state was = d.state, s = davy_tick(&d, now, start, reset, test);
+            port_send(power, P_PERMIT, stamp(now, davy_permit(s)));
+            if (s != was) printf("interlock: %s -> %s%s%s\n", davy_name(was), davy_name(s),
+                                 s == TRIP_FAULT ? " " : "", s == TRIP_FAULT ? davy_why(d.fault) : "");
+            *screen = (struct interlock_status){ now, s, d.gas, d.locks, d.fault, d.who, { d.peak[0], d.peak[1] },
+                                                { d.took[0], d.took[1] }, davy_tested(&d, now) };
+            start = reset = test = false;
+            next = now + TICK_MS;
+        }
+        if (!port_wait(next, &code, &value)) continue;
+        /* A jammed button keeps pressing. It must not restart the machine by itself when the gas clears. */
+        if (code == P_START) { start |= now_ms() - pressed >= PRESS_MS; pressed = now_ms(); }
+        if (code == P_RESET) reset = true;
+        if (code == P_TEST) test = true;
+        if (code == P_READING1 || code == P_READING2 || code == P_MACHINE) {
+            int b = stamp_bits(value), who = code == P_READING1 ? SENSOR_1 : code == P_READING2 ? SENSOR_2 : MACHINE;
+            davy_hear(&d, who, b & READ_VALUE, b >> READ_COUNT & COUNT_MASK, stamp_time(value));
+        }
+    }
+}

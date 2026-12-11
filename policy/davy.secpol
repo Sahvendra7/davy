@@ -1,0 +1,50 @@
+# Davy's wiring diagram, as a QNX security policy.
+
+type power_t;       # davy-power: the power gate
+type interlock_t;   # davy-interlock: decides
+type rig_t;         # davy-rig: the simulated machine
+type sensor1_t;     # davy-sensor1: the first gas sensor
+type sensor2_t;     # davy-sensor2: the second
+type view_t;        # davy-view: the screen
+type panel_t;       # davy-ctl: the start button
+type official_t;    # davy-ctl: the official's reset and gas test
+type visitor_t;     # any program that is not part of Davy
+
+# QNX's own login service (sshd) puts itself in a sandbox, which must have a type.
+type login_t;
+type default;
+derive_type default privsep login_t;
+allow login_t self:ability { setuid setgid };   # it uses these to stop being root
+
+# The wires. The kernel refuses these types any connection not listed here, even when they run as root.
+# A root program with no type at all (QNX's own services, the console) is not held back.
+allow interlock_t power_t:channel     connect;   # only the interlock may permit power
+allow power_t     rig_t:channel       connect;   # the gate drives the breakers
+allow rig_t       interlock_t:channel connect;   # current readings
+allow rig_t       sensor1_t:channel   connect;   # what each sensor smells
+allow rig_t       sensor2_t:channel   connect;
+allow sensor1_t   interlock_t:channel connect;   # gas readings. Each may send only its own
+allow sensor2_t   interlock_t:channel connect;
+allow panel_t     interlock_t:channel connect;   # start
+allow official_t  interlock_t:channel connect;   # reset, gas test
+allow panel_t     rig_t:channel       connect;   # demo controls: gas, bag, bridge
+# view_t and visitor_t have no line. They are wired to nothing in Davy.
+
+# Each program may answer only to its own name, so none can impersonate another.
+allow_attach power_t     /dev/name/local/davy-power;
+allow_attach interlock_t /dev/name/local/davy-interlock;
+allow_attach rig_t       /dev/name/local/davy-rig;
+allow_attach sensor1_t   /dev/name/local/davy-sensor1;
+allow_attach sensor2_t   /dev/name/local/davy-sensor2;
+allow sensor1_t   self:ability { nonroot public_channel nonroot pathspace };
+allow sensor2_t   self:ability { nonroot public_channel nonroot pathspace };
+allow power_t     self:ability { nonroot public_channel nonroot pathspace };
+allow interlock_t self:ability { nonroot public_channel nonroot pathspace };
+allow rig_t       self:ability { nonroot public_channel nonroot pathspace };
+
+# QNX rejects a type with no abilities at all, so these get one they would have anyway.
+allow visitor_t self:ability pgrp;
+
+# QNX's networking asks for this before it lets a typed program open a socket.
+ability network/jailroot;
+allow view_t self:ability { nonroot network/jailroot };

@@ -1,0 +1,267 @@
+#!/bin/sh
+# ./davy.sh          run Davy with its screen on http://localhost:8077
+# ./davy.sh cheat    try every cheat and check the machine ends up off
+# On QNX, POLICY=1 starts each program under its type in policy/davy.secpol, and not as root,
+# so that not even a root program of another type can signal it or write to its memory.
+cd "$(dirname "$0")" || exit 1
+QNX=; [ "$(uname -s)" = QNX ] && QNX=1
+BIN=build/host; [ $QNX ] && BIN=build/qnx
+[ -x $BIN/davy-ctl ] || { echo "Build Davy first: make"; exit 1; }
+PORT=${PORT:-8077}
+RECORD=$PWD/build/record/record.txt
+FAILS=0
+# Their own users, so that they can neither freeze Davy's programs nor change what those publish.
+PANEL=803:803 OFFICIAL=804:804
+if [ ! $QNX ]; then DAVY_DIR=$(mktemp -d /tmp/davy.XXXXXX) || exit 1; export DAVY_DIR; fi
+
+launch() { # name type priority args...
+    name=$1 type=$2 pri=$3; shift 3
+    # QNX refuses pulses between users, so the programs that send them share one. The screen, the record
+    # and the buttons each have their own.
+    case $name in view) uid=801;; record) uid=802;; *) uid=800;; esac
+    if [ $QNX ]; then on -p "$pri" ${POLICY:+-T "$type" -u $uid:$uid} $BIN/davy-"$name" "$@" &
+    else $BIN/davy-"$name" "$@" & eval "pid_$name=$!"
+    fi
+}
+sig() { # name KILL|STOP|CONT
+    if [ $QNX ]; then slay -f -Q -s "$2" davy-"$1" >/dev/null 2>&1
+    else eval "p=\$pid_$1"; [ "$p" ] && kill -"$2" "$p" 2>/dev/null && [ "$2" = KILL ] && wait "$p" 2>/dev/null
+    fi
+    return 0
+}
+official() { ${POLICY:+on -T official_t -u $OFFICIAL} $BIN/davy-ctl "$1"; }
+ctl() { ${POLICY:+on -T panel_t -u $PANEL} $BIN/davy-ctl "$@"; }
+up() {
+    if [ $QNX ]; then
+        # Stop an earlier run's script before its programs, or its clean-up would kill ours by name.
+        old=/dev/shmem/davy.pid
+        [ -f $old ] && kill -KILL "$(cat $old)" 2>/dev/null
+        down; echo $$ > $old
+    fi
+    mkdir -p "${RECORD%/*}"; [ $QNX ] && [ "$POLICY" ] && chown -R 802:802 "${RECORD%/*}"
+    launch record view_t 10 "$RECORD"
+    launch power power_t 35; launch sensor1 sensor1_t 25; launch sensor2 sensor2_t 25; launch rig rig_t 20; launch interlock interlock_t 30
+    launch view view_t 10 web "$PORT" "$RECORD"
+    sleep 1
+}
+down() {
+    for n in view record rig sensor1 sensor2 interlock power; do sig $n KILL; done
+    if [ $QNX ]; then rm -f /dev/shmem/davy-interlock /dev/shmem/davy-rig /dev/shmem/davy-record /dev/shmem/davy.pid; return; fi
+    rm -f "$DAVY_DIR"/davy-*
+    rmdir "$DAVY_DIR" 2>/dev/null
+}
+trap 'down; exit 1' INT TERM
+trap down EXIT
+
+say() { echo; echo "== $*"; }
+until_is() { # what must appear in the status within 12 seconds
+    i=0
+    while [ $i -lt 12 ]; do
+        case " $(ctl status) " in *" $1 "*) return 0;; esac
+        sleep 1; i=$((i + 1))
+    done
+    return 1
+}
+check() { # "words" expected...
+    words=$1; shift; s=" $(ctl status) "
+    for want in "$@"; do
+        case "$s" in *" $want "*) ;; *) echo "FAIL: $words (wanted $want, got$s)"; FAILS=$((FAILS + 1)); return;; esac
+    done
+    echo "PASS: $words"
+}
+got() { # "words" actual expected
+    if [ "$2" = "$3" ]; then echo "PASS: $1"; else echo "FAIL: $1 (wanted $3, got $2)"; FAILS=$((FAILS + 1)); fi
+}
+expect() { until_is "$1" || true; check "$2" "$@"; } # waits for $1 before checking
+test_gas() { # an official tests the sensors with gas
+    official test; ctl gas 220; until_is air=220; sleep 1; ctl gas 40; until_is air=40
+}
+tested() { case " $(ctl status) " in *" tested=1 "*) ;; *) test_gas; until_is tested=1;; esac; }
+ready() { # put the machine back to normal and running
+    ctl sensor 0; ctl bridge 0; ctl gas 40; until_is air=40
+    official reset; official reset; official reset; sleep 1; tested
+    ctl start; until_is "state=RUN why=none motor=1" || { check "the machine starts" state=RUN; }
+}
+
+cheats() {
+    lines=$(cat "$RECORD" 2>/dev/null | wc -l)
+    say "Normal running"
+    sleep 1; check "nothing runs until someone presses start" state=LOCKED motor=0
+    ctl start; sleep 3; check "nor until an official has tested the sensors with gas" state=LOCKED motor=0 tested=0
+    ready; check "start works in clean air" state=RUN motor=1 simple=1
+    ctl gas 150; until_is air=150; sleep 3
+    check "a small puff of gas does not stop work" state=RUN motor=1
+    ctl gas 300; until_is state=TRIP_GAS; sleep 1
+    check "too much gas cuts the power" state=TRIP_GAS motor=0 simple=0
+    ctl gas 40; until_is air=40; sleep 2
+    check "clean air alone does not turn it back on" motor=0
+
+    say "A start button jammed down"
+    ready; ctl gas 300; until_is state=TRIP_GAS; ctl gas 40
+    i=0; while [ $i -lt 25 ]; do ctl start; i=$((i + 1)); done
+    check "it does not restart the machine when the air clears" state=TRIP_GAS motor=0 air=40
+    sleep 3; ctl start; until_is state=RUN; sleep 1
+    check "let go and pressed again, it does" state=RUN motor=1
+
+    say "Very thick gas, where a sensor can read low by mistake"
+    ready; ctl gas 600; until_is state=TRIP_HIGH
+    ctl gas 40; until_is air=40; ctl start; sleep 3
+    check "a low reading afterwards does not let it restart" state=TRIP_HIGH motor=0
+    sig interlock KILL; sleep 2; launch interlock interlock_t 30; sleep 2; ctl start; sleep 3
+    check "nor does restarting the safety program" state=TRIP_HIGH motor=0
+    ready; check "a reset does" state=RUN motor=1
+
+    say "Worn-out sensors: both move, both agree, and both read a third too low"
+    ready; sig interlock KILL; sleep 2; ctl sensor 6; launch interlock interlock_t 30; sleep 2
+    official reset; ctl start; sleep 3
+    check "Davy has restarted, so it wants a gas test first" state=LOCKED motor=0 tested=0
+    test_gas; sleep 50; until_is state=TRIP_FAULT
+    check "the gas test finds them out" state=TRIP_FAULT why=failed_test motor=0
+    official reset; ctl start; sleep 3
+    check "and a reset alone does not let it start" state=LOCKED motor=0
+
+    say "Cheat 1: bag over the sensor"
+    ready; ctl sensor 1; ctl gas 300; until_is air=300
+    check "Davy stops; the simple monitor keeps cutting in gas" state=TRIP_FAULT motor=0 simple=1
+    ready; ctl sensor 3; sleep 4
+    check "a sensor stuck on one reading stops it too" state=TRIP_FAULT motor=0 simple=1
+
+    say "Cheat 1 again, on both sensors"
+    ready; ctl sensor 4; ctl gas 300; until_is state=TRIP_FAULT; sleep 1
+    check "bagged: coal always sets gas free, so a sensor that sees none is covered" state=TRIP_FAULT motor=0 simple=1
+    ready; ctl sensor 5; ctl gas 300; until_is air=300
+    check "lowered to the floor: air cannot clear that fast" state=TRIP_FAULT motor=0 simple=1
+    ready; ctl sensor 4; sleep 12; ctl start; sleep 2
+    check "pressing start again does not help" state=TRIP_FAULT motor=0
+
+    say "Cheat 2: bridge the trip wire"
+    ready; ctl bridge 1; ctl gas 300; until_is air=300
+    check "Davy stops; the simple monitor keeps cutting in gas" motor=0 simple=1
+    ctl gas 40; until_is air=40; ctl start; until_is state=TAMPER; sleep 1
+    check "pressing start finds the bridge" state=TAMPER motor=0
+    sig interlock KILL; sleep 2
+    check "killing the safety program as well does not help" state=DEAD motor=0
+    launch interlock interlock_t 30; sleep 2
+    ctl start; until_is state=TAMPER; sleep 1
+    check "restarting it does not help either" state=TAMPER motor=0
+
+    ready; ctl bridge 2; ctl gas 300; until_is air=300
+    check "bridging the other breaker does not help either" motor=0
+    ctl gas 40; until_is air=40; ctl start; until_is state=TAMPER; sleep 1
+    check "and pressing start finds it" state=TAMPER motor=0
+
+    say "Cheat 3: freeze or kill the safety program"
+    ready; sig interlock STOP; sleep 2
+    check "frozen: the power goes off" motor=0
+    sig interlock CONT; sleep 2
+    check "woken up: the power stays off" state=TRIP_FAULT why=silent motor=0
+    ready; sig interlock KILL; sleep 2
+    check "killed: the power goes off" state=DEAD motor=0
+
+    say "Cheat 4: a rogue program orders the power on"
+    ${POLICY:+on -T visitor_t} $BIN/davy-cheat permit & cheat=$!
+    sleep 2
+    if [ "$POLICY" ]; then
+        check "the kernel refuses it, even as root" motor=0
+        on -T visitor_t on -T interlock_t true 2>/dev/null; got "nor may it pass itself off as the interlock" $? 1
+        pid=$(pidin -F %a -p davy-power | tail -n 1); pid=${pid##* }
+        on -T visitor_t sh -c "kill -STOP $pid" 2>/dev/null; got "nor freeze the power gate" $? 1
+        on -T visitor_t sh -c "true 3<>/proc/$pid/as" 2>/dev/null; got "nor write to its memory" $? 1
+    else echo "NOT TESTED: no security policy here. Without one the cheat gets this far:$(ctl status)"
+    fi
+    wait $cheat
+
+    say "Cheat 5: restart and hope"
+    launch interlock interlock_t 30; sleep 2; ctl start; sleep 2
+    check "somebody killed it, so only an official can start the machine" state=TRIP_FAULT why=killed motor=0
+
+    say "Cheat 6: blow clean air on the sensor"
+    ready; ctl sensor 2; ctl gas 150; until_is air=150; sleep 4
+    check "Davy stops: air cannot clear that fast" state=TRIP_FAULT motor=0 simple=1
+    ctl gas 300; until_is air=300; ctl start; sleep 1
+    check "it will not start again; the simple monitor keeps cutting in gas" state=TRIP_FAULT motor=0 simple=1
+
+    say "The screen does not matter"
+    ready; sig view KILL; sleep 2
+    check "screen killed, machine still running" state=RUN motor=1
+    ready; sig power KILL; sleep 2
+    check "power gate killed: off" motor=0
+    launch power power_t 35; sleep 1
+    ready; sig rig STOP; sleep 2; sig rig CONT; sleep 1
+    check "sensor frozen: off" state=TRIP_FAULT motor=0
+
+    say "Each sensor has its own program"
+    ready; sig sensor2 KILL; until_is state=TRIP_FAULT; sleep 1
+    check "one killed: Davy says which" state=TRIP_FAULT why=silent who=2 motor=0
+    launch sensor2 sensor2_t 25; ready; check "and it runs again when that is put right" state=RUN motor=1
+    sig sensor1 STOP; sleep 2; sig sensor1 CONT; sleep 1
+    check "the other one frozen" state=TRIP_FAULT why=silent who=1 motor=0
+    ready; ${POLICY:+on -T sensor1_t -u 800:800} $BIN/davy-cheat reading & cheat=$!; sleep 3
+    if [ "$POLICY" ]; then check "one cannot speak for the other: the kernel knows who sent it" state=RUN motor=1
+    else check "forged readings do not fit the numbering" state=TRIP_FAULT why=out_of_step who=2 motor=0; fi
+    wait $cheat
+
+    if [ "$POLICY" ]; then
+        say "Cheat 7: hack the start button, which is wired to Davy. Then try as root"
+        crew="on -T panel_t -u $PANEL"
+        ready
+        for n in power interlock rig sensor1 sensor2 record; do
+            pid=$(pidin -F %a -p davy-$n | tail -n 1); pid=${pid##* }
+            $crew sh -c "kill -STOP $pid" 2>/dev/null; got "it cannot freeze davy-$n" $? 1
+        done
+        for n in interlock rig record; do
+            $crew sh -c "true 3<>/dev/shmem/davy-$n" 2>/dev/null; got "nor change what davy-$n reports" $? 1
+            got "nor delete it" "$($crew sh -c "rm -f /dev/shmem/davy-$n 2>/dev/null || echo refused")" refused
+        done
+        check "and the machine never noticed" state=RUN why=none motor=1
+        ready; ctl gas 300; until_is state=TRIP_GAS
+        $crew $BIN/davy-cheat order & cheat=$!; sleep 3
+        check "it forges orders to the machine: Davy asks QNX who sent them" state=TRIP_GAS motor=0
+        wait $cheat
+        $BIN/davy-cheat order & cheat=$!; sleep 3
+        check "even a root program that the policy does not cover cannot forge them" state=TRIP_GAS motor=0
+        wait $cheat
+        $crew $BIN/davy-cheat reading & cheat=$!; sleep 3; ctl start; sleep 1
+        check "it forges clean gas readings" state=TRIP_GAS motor=0
+        wait $cheat
+        ctl gas 40; until_is air=40; sleep 2
+        on -T sensor1_t -u 800:800 $BIN/davy-cheat start & cheat=$!; sleep 5
+        check "a sensor's program cannot press start" state=TRIP_GAS motor=0
+        wait $cheat
+        $BIN/davy-cheat start & cheat=$!; sleep 5
+        check "nor can a root program that the policy does not cover" state=TRIP_GAS motor=0
+        wait $cheat
+        ready; ctl sensor 3; until_is state=TRIP_FAULT; ctl sensor 0; sleep 2; ctl reset; sleep 1
+        check "it forges the official's reset" state=TRIP_FAULT motor=0
+        official reset; sleep 1; ctl test; sleep 1
+        check "and the official's gas test" state=LOCKED motor=0 tested=0
+    fi
+
+    say "The record"
+    tail -n +$((lines + 1)) "$RECORD" > "$RECORD.new"
+    for what in "TEST" "LOCKED .* passed: official" "TRIP_FAULT .* failed_test: official" RUN TRIP_GAS TRIP_HIGH TRIP_FAULT TAMPER DEAD; do
+        grep -q " $what" "$RECORD.new"; got "it wrote down $what" $? 0
+    done
+    rm -f "$RECORD.new"
+    if [ "$POLICY" ]; then
+        crew="on -T panel_t -u $PANEL sh -c"
+        got "the crew cannot add to it" "$($crew "(true >> $RECORD) 2>/dev/null || echo refused")" refused
+        got "nor delete it" "$($crew "rm -f $RECORD 2>/dev/null || echo refused")" refused
+    fi
+    ready; sig record KILL; sleep 5; ctl start; sleep 2
+    check "no record, no power" state=TRIP_FAULT why=no_record motor=0
+    launch record view_t 10 "$RECORD"
+
+    echo; if [ $FAILS = 0 ]; then echo "All checks passed."; else echo "$FAILS checks failed."; fi
+}
+
+up
+if [ "$1" = cheat ]; then cheats; down; exit $FAILS; fi
+CMD="$PWD/$BIN/davy-ctl"; [ $QNX ] || CMD="DAVY_DIR=$DAVY_DIR $CMD"
+echo "Davy is running: http://localhost:$PORT    Stop with Ctrl-C."
+echo "In another terminal:"
+echo "  $CMD test         (an official tests the sensors, then put gas 220 on them and take it off: gas 40)"
+echo "  $CMD start"
+echo "  $CMD gas 300      (hundredths of a percent, so 3%)"
+echo "  $CMD reset        (clears a lock)"
+wait

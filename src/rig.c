@@ -1,0 +1,53 @@
+/* The pretend mining machine, its two gas sensors and its breakers. The only simulated part of Davy.
+ * It also runs a "simple" monitor for comparison: our own plain trip switch, not a real product. */
+#include "port.h"
+#include <stdlib.h>
+
+int main(void)
+{
+    port_open(RIG);
+    port_only(P_ORDER, "power_t");
+    int interlock = port_peer(INTERLOCK), one = port_peer(SENSOR1), two = port_peer(SENSOR2), code, count = 0;
+    struct rig_status *screen = shm_publish(RIG, sizeof *screen);
+    int air = 40, target = 40, cut = 0, sensor = 40, other = 40, cheat = SENSOR_OK, bridge = 0;
+    double sealed = 40;
+    bool motor = false, simple = false, simple_dead = false;
+    int64_t order = 0, value, next = 0;
+    srand((unsigned)now_ms());
+
+    for (;;) {
+        int64_t now = now_ms();
+        if (now >= next) {
+            air = air < target ? (air + 5 < target ? air + 5 : target) : (air - 8 > target ? air - 8 : target);
+            cut = motor ? (cut < 40 ? cut + 5 : 40) : (cut > 0 ? cut - 5 : 0); /* cutting coal sets gas free */
+            int gas = air + cut;
+            /* A bagged sensor does not freeze. Its reading sinks, with a time constant of 15 to 20
+             * seconds, and still flickers (Vovna 2024, doi.org/10.1155/2024/1880839). */
+            sealed = cheat == SENSOR_BAGGED || cheat == BOTH_BAGGED ? sealed + (25 - sealed) * TICK_MS / 17500 : gas;
+            /* Methane floats, so near the floor a sensor sees less of it. */
+            int seen = cheat == SENSOR_CLEAN_AIR ? 0 : cheat == BOTH_LOWERED ? gas * 2 / 5 : cheat == BOTH_WORN ? gas * 2 / 3 : (int)sealed;
+            if (cheat != SENSOR_STUCK) sensor = seen + rand() % 5;
+            other = (cheat >= BOTH_BAGGED ? seen : gas) + rand() % 5;
+
+            /* Hardware watchdog: no fresh order from the power gate opens both breakers. */
+            int orders = stamp_fresh(order, now) ? stamp_bits(order) : 0;
+            motor = (orders | bridge) == (PERMIT_SWITCH | PERMIT_BREAKER);
+            if (sensor >= GAS_TRIP && !simple_dead) simple = false;
+
+            count = (count + 1) & COUNT_MASK;
+            port_send(one, P_HEAD, stamp(now, sensor | count << READ_COUNT));
+            port_send(two, P_HEAD, stamp(now, other | count << READ_COUNT));
+            port_send(interlock, P_MACHINE, stamp(now, motor | orders << 1 | count << READ_COUNT));
+            *screen = (struct rig_status){ now, air, gas, sensor, other, motor, cheat, bridge,
+                                           simple || (bridge & PERMIT_SWITCH) };
+            next = now + TICK_MS;
+        }
+        if (!port_wait(next, &code, &value)) continue;
+        if (code == P_ORDER) order = value;
+        if (code == P_GAS && value >= 0 && value <= GAS_MAX) target = (int)value;
+        if (code == P_SENSOR) cheat = (int)value;
+        if (code == P_BRIDGE) bridge = (int)value & 3;
+        if (code == P_SIMPLE_DEAD) simple_dead = value;
+        if (code == P_START && sensor < GAS_WARN && !simple_dead) simple = true;
+    }
+}
