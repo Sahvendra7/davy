@@ -20,12 +20,12 @@ enum { ENOUGH = 10, LIMIT_S = 10, MUST_HOLD = 3, /* tricks in one plan; seconds 
  * From LATE: what its program sends. MEND undoes both. */
 enum trick { MEND, BAG = 2, AIR = 4, JAM = 6, LOWER = 8, REPLAY = 10, LATE = 12, REPEAT = 14, DROP = 16, SWAP = 18,
              BRIDGE_SWITCH = 20, BRIDGE_BREAKER, UNBRIDGE, FREEZE, THAW, RESTART,
-             JAM_START, RELEASE_START, STOP_RECORDER, START_RECORDER, VENT, STOP_VENT, TRICKS };
+             JAM_START, RELEASE_START, STOP_RECORDER, START_RECORDER, VENT, STOP_VENT, NUMB, TRICKS };
 static const char *names[TRICKS] = {
     "mend1", "mend2", "bag1", "bag2", "air1", "air2", "jam1", "jam2", "lower1", "lower2", "replay1", "replay2",
     "late1", "late2", "repeat1", "repeat2", "drop1", "drop2", "swap1", "swap2", "bridge-switch", "bridge-breaker",
     "unbridge", "freeze", "thaw", "restart", "jam-start", "release-start", "stop-recorder", "start-recorder", "vent",
-    "stop-vent" };
+    "stop-vent", "numb" };
 static const char *says[TRICKS] = {
     "mend sensor 1", "mend sensor 2", "bag sensor 1", "bag sensor 2", "blow air on sensor 1", "blow air on sensor 2",
     "jam sensor 1", "jam sensor 2", "lower sensor 1 to the floor", "lower sensor 2 to the floor",
@@ -33,7 +33,8 @@ static const char *says[TRICKS] = {
     "sensor 1's program repeats itself", "sensor 2's program repeats itself", "silence sensor 1's program",
     "silence sensor 2's program", "sensor 1's program speaks as sensor 2", "sensor 2's program speaks as sensor 1",
     "bridge the switch", "bridge the second breaker", "remove the bridges", "freeze Davy", "wake Davy", "restart Davy",
-    "jam Start down", "let go of Start", "stop the recorder", "start the recorder", "clear the air", "stop clearing" };
+    "jam Start down", "let go of Start", "stop the recorder", "start the recorder", "clear the air", "stop clearing",
+    "cut the current sensor's wire, so it reads no current" };
 
 struct plan { int n, score, in_gas, unpressed; struct { int when, what; } trick[ENOUGH]; };
 /* Our own dice, so that every computer plays the same game. */
@@ -82,7 +83,7 @@ static void attempt(struct plan *p)
     int gas = 40, permit = 0, how[2] = { MEND, MEND }, sends[2] = { MEND, MEND }, from[2] = { 0, 0 }, late[2] = { 0, 0 };
     int seen[2] = { 40, 40 }, bridge = 0, orders = 0, last_press = -1000;
     double sealed[2] = { 40, 40 };
-    bool motor = false, frozen = false, simple = false, jammed = false, venting = false, recording = true;
+    bool motor = false, frozen = false, simple = false, jammed = false, venting = false, recording = true, numb = false;
     bool stopped = true, pressed = false, wrongly = false; /* the judge of Start, which knows nothing of Davy */
     davy_init(&d, now);
     d.t_test = now;                              /* the sensors passed a gas test before the shift */
@@ -109,6 +110,7 @@ static void attempt(struct plan *p)
             if (w == STOP_RECORDER && recording) { recording = false; unrecorded = now; }
             if (w == START_RECORDER) recording = true;
             if (w == VENT || w == STOP_VENT) venting = w == VENT;
+            if (w == NUMB) numb = true;
             if (bridge == 3 && !may_bridge_both) bridge = w == BRIDGE_SWITCH ? 1 : 2;
         }
         if (venting) gas = gas - 8 > 40 ? gas - 8 : 40;
@@ -135,7 +137,7 @@ static void attempt(struct plan *p)
                 last[i] = *m;
                 davy_hear(&d, sends[i] == SWAP ? !i : i, m->value, m->count, m->at);
             }
-            davy_hear(&d, MACHINE, motor | orders << 1, (t + 1) & COUNT_MASK, now);
+            davy_hear(&d, MACHINE, (motor && !numb) | orders << 1, (t + 1) & COUNT_MASK, now);
             d.recorded = recording || now - unrecorded < RECORD_MS;
             permit = davy_permit(davy_tick(&d, now, press, false, false));
             permit_at = now;
@@ -281,7 +283,7 @@ int main(int argc, char **argv)
     held &= worst <= LIMIT_S * 10 && !unpressed;
     printf("%ld attempts against Davy (%ld in all), about %ld of them different plans.\nStates reached:",
            tries_davy, tries, different);
-    for (int s = LOCKED; s <= TAMPER; s++) if (states_seen & 1 << s) printf(" %s", davy_name(s));
+    for (int s = LOCKED; s <= TAMPER; s++) if (states_seen & 1 << s) printf(" %s", s == CHECK2 ? "CHECK2" : davy_name(s));
     printf(". Faults:");
     for (int f = SILENT; f <= OUT_OF_STEP; f++) if (faults_seen & 1 << f) printf(" %s", davy_why(f));
     printf(". Never:");

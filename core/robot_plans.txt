@@ -14,6 +14,8 @@ hold 330 swap1                             # sensor 1's program speaks as sensor
 hold 330 repeat2                           # sensor 2's program repeats itself
 hold 330 drop1                             # sensor 1's program goes quiet
 hold 330 stop-recorder                     # no record, no power
+hold 100 numb 123 bridge-switch            # the current sensor reads nothing, so it cannot see the bridge
+hold 290 numb 303 bag1 303 bag2            # no current, so no coal clock: the bags are not caught by the cutting
 beat 247 bag2 307 bag1 327 lower1 334 lower2   # the four-trick defeat (seed 11)
 beat 123 bridge-switch 225 bridge-breaker      # both breakers bridged
 beat 290 replay1 290 replay2                   # both sensors replay their last 10 s
