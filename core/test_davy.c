@@ -1,6 +1,7 @@
 /* Runs the logic against a pretend machine. "--trace" prints random runs for web/parity.mjs. */
 #include "davy.h"
 #include "port.h" /* only its stamps, which need no operating system */
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -441,6 +442,56 @@ static void stamps(void)
     }
 }
 
+/* Shared memory that one program writes while others copy it. A copy must be all old or all new, never half. */
+struct sample { uint32_t seq; int64_t at; int field[30]; };
+static struct sample shared_sample;
+static volatile bool writing_done;
+
+static void *writer(void *arg)
+{
+    (void)arg;
+    for (int k = 1; k <= 200000; k++) {
+        struct sample s = { .at = k };
+        for (int i = 0; i < 30; i++) s.field[i] = k;
+        snap_write(&shared_sample, &s, sizeof s);
+    }
+    writing_done = true;
+    return NULL;
+}
+
+static bool whole(const struct sample *s)
+{
+    for (int i = 0; i < 30; i++) if (s->field[i] != s->at) return false;
+    return true;
+}
+
+static void snapshots(void)
+{
+    struct sample a = { .at = 7 }, b;
+    for (int i = 0; i < 30; i++) a.field[i] = 7;
+    snap_write(&shared_sample, &a, sizeof a);
+    OK(snap_read(&shared_sample, &b, sizeof b) && whole(&b) && b.at == 7 && !(b.seq & 1));
+    shared_sample.seq++; /* a writer that stopped half way, or died there */
+    OK(!snap_read(&shared_sample, &b, sizeof b) && (b.seq & 1));
+    shared_sample.seq++;
+    OK(snap_read(&shared_sample, &b, sizeof b) && whole(&b));
+
+    /* Two threads at once. Count the torn copies a plain copy gets, and those the snapshot lets through: none. */
+    long naive = 0, torn = 0, good = 0;
+    pthread_t t;
+    writing_done = false;
+    pthread_create(&t, NULL, writer, NULL);
+    while (!writing_done) {
+        struct sample c;
+        memcpy(&c, (const void *)&shared_sample, sizeof c);
+        naive += !whole(&c);
+        if (snap_read(&shared_sample, &c, sizeof c)) { good++; torn += !whole(&c); }
+    }
+    pthread_join(t, NULL);
+    OK(torn == 0 && good > 0);
+    printf("snapshots: %ld whole copies, %ld torn; a plain copy was torn %ld times\n", good, torn, naive);
+}
+
 /* The last gas test lasts TEST_LASTS_MS. Once it is older, the machine stops, and only a new test and a fresh press
  * of Start let it run again. Never by itself. */
 static void expiry(void)
@@ -482,6 +533,7 @@ int main(int argc, char **argv)
     tests();
     stamps();
     expiry();
+    snapshots();
     test_gas();
     programs();
     puts(failures ? "core: FAILED" : "core: all tests pass");

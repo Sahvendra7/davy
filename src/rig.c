@@ -45,8 +45,8 @@ int main(void)
             __atomic_store_n(&heads->head[0][count % HEADS_KEPT], stamp(now, sensor | count << READ_COUNT), __ATOMIC_RELEASE);
             __atomic_store_n(&heads->head[1][count % HEADS_KEPT], stamp(now, other | count << READ_COUNT), __ATOMIC_RELEASE);
             port_send(interlock, P_MACHINE, stamp(now, motor | orders << 1 | count << READ_COUNT));
-            *screen = (struct rig_status){ now, air, gas, sensor, other, motor, cheat, bridge,
-                                           simple || (bridge & PERMIT_SWITCH) };
+            struct rig_status shown = { 0, now, air, gas, sensor, other, motor, cheat, bridge, simple || (bridge & PERMIT_SWITCH) };
+            snap_write(screen, &shown, sizeof shown);
             next = now + TICK_MS;
         }
         if (!port_wait(next, &code, &value)) continue;

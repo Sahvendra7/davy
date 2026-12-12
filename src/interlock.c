@@ -15,7 +15,8 @@ int main(void)
     port_only(P_WRITTEN, "record_t"); /* only the recorder may say that it is still writing */
     int power = port_peer(POWER), code;
     struct interlock_status old = { 0 };
-    shm_peek(INTERLOCK, &old, sizeof old);
+    /* It died half way through writing its state: it may have been running, so assume it was. */
+    if (!shm_peek(INTERLOCK, &old, sizeof old) && old.seq & 1) old.state = RUN;
     struct interlock_status *screen = shm_publish(INTERLOCK, sizeof *screen);
     struct davy d;
     int64_t value, next = 0, written = now_ms();
@@ -38,8 +39,11 @@ int main(void)
             port_send(power, P_PERMIT, stamp(now, davy_permit(s)));
             if (s != was) printf("interlock: %s -> %s%s%s\n", davy_name(was), davy_name(s),
                                  s == TRIP_FAULT ? " " : "", s == TRIP_FAULT ? davy_why(d.fault) : "");
-            *screen = (struct interlock_status){ now, s, d.gas, d.locks, d.fault, d.who, { d.peak[0], d.peak[1] },
-                                                { d.took[0], d.took[1] }, davy_tested(&d, now), guarded };
+            bool tested = davy_tested(&d, now);
+            struct interlock_status shown = { 0, now, s, d.gas, d.locks, d.fault, d.who, { d.peak[0], d.peak[1] },
+                                              { d.took[0], d.took[1] },
+                                              tested ? (int)((d.t_test + TEST_LASTS_MS - now) / 1000) : -1, tested, guarded };
+            snap_write(screen, &shown, sizeof shown);
             start = reset = test = false;
             next = now + TICK_MS;
         }

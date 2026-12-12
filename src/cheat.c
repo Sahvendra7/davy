@@ -17,7 +17,7 @@ int main(int argc, char **argv)
     struct heads real = { 0 }, *fake = NULL;
     int count = -1, held[2] = { 40, 40 };
     if (heads) { /* carry on the machine's numbering and readings, from a copy of its memory */
-        shm_peek(HEADS, &real, sizeof real);
+        shm_peek(HEADS, &real, sizeof real); /* these have no seq, so it is only a copy: good enough for a cheat */
         for (int k = 0; k < HEADS_KEPT; k++) {
             int b = stamp_bits(real.head[0][k]);
             if (real.head[0][k] && b >> READ_COUNT > count) {

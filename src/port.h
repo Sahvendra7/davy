@@ -4,6 +4,7 @@
 #define PORT_H
 #include "davy.h"
 #include <stddef.h>
+#include <string.h>
 
 #define POWER "davy-power"
 #define INTERLOCK "davy-interlock"
@@ -47,18 +48,51 @@ void port_send(int peer, int code, int64_t value);         /* never waits; drops
 /* For the buttons. QNX refuses a pulse from another user, so this sends a message: it waits, up to a second. */
 void port_tell(int peer, int code, int64_t value);
 
+/* Memory one program writes while others copy it (a seqlock). Its first member is uint32_t seq, odd while it is being
+ * written. Copying a struct is many stores, so a plain copy can catch half of an update; this one knows when it did.
+ * Word by word, as atomics, so it is never a data race. The size must be a multiple of four. */
+static inline void snap_write(void *shared, const void *body, size_t size)
+{
+    uint32_t *to = shared, seq = __atomic_load_n(&to[0], __ATOMIC_RELAXED);
+    __atomic_store_n(&to[0], seq + 1, __ATOMIC_RELAXED);
+    __atomic_thread_fence(__ATOMIC_RELEASE);
+    for (size_t i = 1; i < size / 4; i++) {
+        uint32_t w;
+        memcpy(&w, (const char *)body + i * 4, 4);
+        __atomic_store_n(&to[i], w, __ATOMIC_RELAXED);
+    }
+    __atomic_store_n(&to[0], seq + 2, __ATOMIC_RELEASE);
+}
+/* False if the copy may be torn. Its seq is then odd. */
+static inline bool snap_read(const void *shared, void *copy, size_t size)
+{
+    const uint32_t *from = shared;
+    uint32_t seq = __atomic_load_n(&from[0], __ATOMIC_ACQUIRE);
+    for (size_t i = 1; i < size / 4; i++) {
+        uint32_t w = __atomic_load_n(&from[i], __ATOMIC_RELAXED);
+        memcpy((char *)copy + i * 4, &w, 4);
+    }
+    __atomic_thread_fence(__ATOMIC_ACQUIRE);
+    bool whole = !(seq & 1) && __atomic_load_n(&from[0], __ATOMIC_RELAXED) == seq;
+    seq |= !whole;
+    memcpy(copy, &seq, 4);
+    return whole;
+}
+
 /* Published for the screen to read. The interlock reads one: its own old locks when it restarts, which can only
  * keep the power off, never turn it on. */
-struct interlock_status { int64_t at; int state, gas, locks, fault, who, peak[2], took[2]; bool tested, guarded; };
+struct interlock_status { uint32_t seq; int64_t at; int state, gas, locks, fault, who, peak[2], took[2], test_left;
+                          bool tested, guarded; }; /* test_left: seconds the last gas test still lasts, -1 for none */
 /* What each gas sensor measured: the last HEADS_KEPT stamped readings, each with its number, at index number % HEADS_KEPT.
  * The machine writes them; each sensor's program reads its own. */
 enum { HEADS_KEPT = 8 };
 struct heads { int64_t head[2][HEADS_KEPT]; };
-struct rig_status { int64_t at; int air, gas, sensor, other, motor, cheat, bridge, simple; };
+struct rig_status { uint32_t seq; int64_t at; int air, gas, sensor, other, motor, cheat, bridge, simple; };
 void *shm_publish(const char *name, size_t size);
 /* Memory with no name, which nobody else can open, not even root. A program port_only() allows to send P_LEND may
  * borrow it, read-only. Elsewhere it is a named file like the rest. */
 void *shm_lend(const char *name, size_t size);
 const void *shm_borrow(int peer, const char *name, size_t size); /* NULL if not now; munmap() it when done */
+/* A whole snapshot of what shm_publish() made. False if there is none, or none whole: then the copy's seq is odd. */
 bool shm_peek(const char *name, void *copy, size_t size);
 #endif

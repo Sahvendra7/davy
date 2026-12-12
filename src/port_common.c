@@ -51,9 +51,10 @@ bool shm_peek(const char *name, void *copy, size_t size)
         p = mmap(NULL, size, PROT_READ, MAP_SHARED, fd, 0);
     close(fd);
     if (p == MAP_FAILED) return false;
-    memcpy(copy, p, size);
+    bool whole = false;
+    for (int i = 0; i < 100 && !(whole = snap_read(p, copy, size)); i++) usleep(50); /* the writer is half way */
     munmap(p, size);
-    return true;
+    return whole;
 }
 
 #ifndef __QNXNTO__
