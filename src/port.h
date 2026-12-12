@@ -38,6 +38,8 @@ void port_open(const char *name);                          /* be reachable under
 /* On QNX, ignores this message unless the kernel says it came from a program of this type. */
 void port_only(int code, const char *type);
 bool port_guarded(void); /* is a security policy loaded, so that port_only() works? Never on a Mac */
+/* Guarded, or started with DAVY_UNGUARDED set, for a demonstration. Otherwise nothing may turn the power on. */
+bool port_allowed(void);
 bool port_wait(int64_t until, int *code, int64_t *value);  /* false when the time is up      */
 int port_peer(const char *name);                           /* connects in the background     */
 bool port_ready(int peer);

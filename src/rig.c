@@ -18,6 +18,7 @@ int main(void)
     double sealed = 40;
     bool motor = false, simple = false, simple_dead = false;
     int64_t order = 0, value, next = 0;
+    bool allowed = port_allowed(); /* without a policy anyone could send the order */
     srand((unsigned)now_ms());
 
     for (;;) {
@@ -49,7 +50,7 @@ int main(void)
             next = now + TICK_MS;
         }
         if (!port_wait(next, &code, &value)) continue;
-        if (code == P_ORDER) order = value;
+        if (code == P_ORDER && allowed) order = value;
         if (code == P_GAS && value >= 0 && value <= GAS_MAX) target = (int)value;
         if (code == P_SENSOR) cheat = (int)value;
         if (code == P_BRIDGE) bridge = (int)value & 3;

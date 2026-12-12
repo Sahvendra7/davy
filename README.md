@@ -27,6 +27,11 @@ Bag *every* sensor and they all agree that the air is clean. But cutting coal us
 Polish mine, methane [reached 0.8% while the machine cut coal, and about 0.4% while it only cleaned up](https://mdpi.com/1996-1073/14/21/6907/htm).
 So if the machine is cutting and a sensor sees no extra gas, Davy cuts the power until an official has looked.
 
+That rule holds in Davy's simulated mine, where cutting raises both readings within a second. Real mines are slower and patchier.
+The Polish figures come from one spot on one shift, and compare cutting with the machine's cleaning pass. At a fixed sensor the gas
+from cutting can take [up to two minutes to arrive](https://stacks.cdc.gov/view/cdc/6970), and none arrives if the sensor is upwind
+of the cut. So how much the reading must rise, and how soon, would have to be measured at each real site first.
+
 A quiet sensor is a clue, not proof: the coal may hold little gas. Only known gas shows that a sensor works, so the machine
 will not start without a gas test passed in the last 24 hours. After any lock, it needs a new one.
 
@@ -47,10 +52,10 @@ is learned or kept between runs. It found holes that we had missed:
 Now it tries again on every `make test`. The test fails if any plan of up to three tricks keeps the machine cutting in dangerous gas for
 more than ten seconds, if Davy ever restarts the machine with no fresh press of Start, or if a plan saved in
 [core/robot_plans.txt](core/robot_plans.txt) works again. Besides the sensors, it can delay, repeat, silence or mislabel each
-sensor's messages, jam Start, stop the recorder and clear the air. The same robot beats a simple monitor with one trick, for as long as it likes.
+sensor's messages, jam Start, stop the recorder, clear the air and cut the current sensor's wire. The same robot beats a simple monitor with one trick, for as long as it likes.
 
 Passing once proves little. `core/robot_seeds.sh` runs it with 50 seeds. On 12 December 2026 no seed beat the ten-second limit with
-three tricks, but the worst came within 0.1 s of it. The four-trick defeat below, 87.6 seconds, was found by only 9 seeds in 50.
+three tricks, but the worst came within 0.1 s of it. That was true again after the robot learnt to cut the current sensor's wire. The four-trick defeat below, 87.6 seconds, was found by only 7 seeds in 50.
 Bridging both breakers and replaying both sensors were found by all 50: see [What it cannot do](#what-it-cannot-do).
 
 ## Cheating is a fault
@@ -100,6 +105,7 @@ To cheat it yourself with buttons, open [web/index.html](web/index.html) in a br
 | Kill or freeze one sensor's program | Each sensor has its own. Davy says which one went quiet. Power off | `davy_hear()` in [core/davy.c](core/davy.c) |
 | Repeat, drop or forge a sensor's message | Every message is numbered, and QNX says who sent it. A wrong number locks it | `davy_hear()` in [core/davy.c](core/davy.c) |
 | Freeze or kill the safety program | Power needs a fresh permit. Silence means off | [src/power.c](src/power.c) |
+| Boot QNX without the security policy | Davy, the power gate and the breakers refuse to run the machine, unless whoever started Davy set `DAVY_UNGUARDED=1` for a demonstration | `port_allowed()` in [src/port_common.c](src/port_common.c) |
 | A rogue program orders the power on | The kernel refuses the connection | [policy/davy.secpol](policy/davy.secpol) |
 | Hack the start button, which *is* allowed to talk to Davy, and forge orders | Davy asks the kernel who sent each message | `welcome()` in [src/port_qnx.c](src/port_qnx.c) |
 | Hack the start button, and freeze Davy or fake what it reports | On QNX the button's program runs as another user, so the kernel refuses | [davy.sh](davy.sh) |
@@ -127,7 +133,7 @@ flowchart LR
 
 - **Off is the default.** Power needs a permit less than a second old. Both breakers open without one.
 - **The interlock never waits.** It only receives and sends QNX pulses, so a stuck program cannot hold it up.
-- **Old messages are worthless.** Every message carries the time it was made, so a backlog cannot turn the power on.
+- **Old messages are worthless.** Every message carries the time it was made, so a backlog cannot turn the power on Ages are counted round the clock's wrap, so this still works after 99 days of uptime.
 - **Two sensors, two programs.** If one dies, freezes or repeats itself, Davy locks, and says which. On QNX neither can speak for the other.
 - **The 2% limit waits for nobody.** Either sensor's message stops the machine at once, before the other one reports.
 - **It believes the bad news.** Broken gas sensors usually miss gas and hardly ever invent it. So Davy obeys whichever
@@ -177,8 +183,8 @@ flowchart LR
 - **Two truly separate sensors.** The programs are separate, but one simulated machine makes both readings and numbers them.
   Real sensors would number their own.
 - **Real sensors.** They [take 10 to 33 seconds to respond](https://cdc.gov/niosh/publications/numbered/2010-141.html), and
-  two in different places differ honestly. Davy's three seconds and half a percent suit the simulation, and would need
-  tuning on real ones.
+  two in different places differ honestly. Many show only 0.1% steps, so they can sit on one reading for minutes, which
+  Davy would call stuck. Davy's three seconds and half a percent suit the simulation, and would need tuning on real ones.
 - **A hacked sensor program.** Each sensor's program has its own user and type, so it cannot freeze Davy's other programs
   or change what they publish. It can still lie about its own gas. Davy notices one liar that disagrees with the other
   sensor, not two that agree.
@@ -192,9 +198,10 @@ flowchart LR
 - **A root program that QNX has given no type.** The policy keeps every typed program, even as root, away from Davy's
   wires, signals and memory, though not its files. It does not hold back QNX's own services or its console. It cannot forge Davy's messages, but it can start a program *as* one of Davy's types, and then it
   can. A real product would give everything a type.
-- **Without the security policy,** any program running as root can order the power on. The Mac version has no policy.
-  Davy still runs, but says so: the interlock prints a warning when it starts, the screen shows a red banner, and
-  `davy-ctl status` reports `guarded=0`. It warns; it does not refuse to run.
+- **Without the security policy,** nothing checks who sent what. So Davy, the power gate and the breakers refuse to run the
+  machine. To try Davy anyway, set `DAVY_UNGUARDED=1`, as `./davy.sh` does on a Mac, which has no policy. Then any program
+  can order the power on, and Davy says so: the interlock prints a warning, the screen shows a red banner, and
+  `davy-ctl status` reports `guarded=0`. This stops a policy that someone forgot to load, not root: root can set the variable too.
 
 ## Run it on QNX
 
@@ -206,6 +213,9 @@ qnx/boot.sh                     # start QNX. Leave it running
 POLICY=1 qnx/run.sh cheat       # in another terminal: every cheat, on QNX
 ```
 
+Without `POLICY=1`, Davy will not run the machine on QNX. `qnx/run.sh cheat` checks that, then tries the rest without a policy.
+`DAVY_UNGUARDED=1 qnx/run.sh` runs the demonstration without one.
+
 `make qnx` does just the compiling. `qnx/linux.sh` runs QNX's Linux tools in Docker. `qnx/ssh.sh` logs in.
 
 ## What we read
@@ -213,7 +223,9 @@ POLICY=1 qnx/run.sh cheat       # in another terminal: every cheat, on QNX
 - [Royal Commission on the Pike River Coal Mine Tragedy, volume 2, chapter 10](https://pikeriver.royalcommission.govt.nz/vwluResources/Final-Report-Vol2-Ch10/$file/Vol2-Chapter10-only.pdf): how gas sensors were cheated, and what happened to the reports.
 - [NIOSH, Handbook for Methane Control in Mining](https://stacks.cdc.gov/view/cdc/6882): believe the instrument that shows gas, and test it with a known one.
 - [NIOSH, Guidelines for the Control and Monitoring of Methane Gas](https://cdc.gov/niosh/publications/numbered/2010-141.html): how slow real sensors are.
-- [Vovna and others, 2024](https://doi.org/10.1155/2024/1880839): a covered sensor does not freeze. Its reading sinks over 15 to 20 seconds. Our simulated bag does the same.
+- [Vovna and others, 2024](https://doi.org/10.1155/2024/1880839): interference with a sensor showed up in 15 to 20 seconds, about the time its reading takes to settle. Our simulated bag sinks at that pace.
+- [Kleinhans and others, 2025](https://ro.uow.edu.au/ndownloader/files/54875240): sensors with 65 to 95% of their holes blocked answered more slowly, and catalytic ones read less than the gas.
+- [NIOSH, Guidelines for the Prediction and Control of Methane Emissions on Longwalls, 2008](https://stacks.cdc.gov/view/cdc/6970): how long methane from cutting takes to reach a fixed sensor.
 - [Dziurzyński and others, 2021](https://mdpi.com/1996-1073/14/21/6907/htm): how much methane rises while a machine cuts coal.
 - [Chang and Chang, 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10682022/): neighbouring sensors give a covered one away.
 - [IFA, Stop Defeating](https://www.dguv.de/ifa/%3B/stopp-manipulation/index-2.jsp): experts think a quarter of all machines have a safeguard tampered with.

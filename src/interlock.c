@@ -23,15 +23,18 @@ int main(void)
     if (old.state != RUN) { d.fault = old.fault; d.who = old.who; }
     bool start = false, reset = false, test = false;
     printf("interlock: %s\n", davy_name(d.state));
-    bool guarded = port_guarded();
-    if (!guarded) fputs("interlock: WARNING: no security policy is loaded, so it cannot tell who sent what."
-                        " Any root program can order the power on.\n", stderr);
+    /* Without a policy nothing checks who sent what. Refuse to start the machine, unless whoever started Davy said
+     * this is a demonstration. That stops a forgotten policy, not root: root could set the variable too. */
+    bool guarded = port_guarded(), allowed = port_allowed();
+    if (!guarded) fprintf(stderr, "interlock: WARNING: no security policy is loaded, so it cannot tell who sent what. %s\n",
+                          allowed ? "DAVY_UNGUARDED is set: any root program can order the power on."
+                                  : "It will not start the machine. Load the policy, or set DAVY_UNGUARDED=1 for a demonstration.");
 
     for (;;) {
         int64_t now = now_ms();
         if (now >= next) {
             d.recorded = now - written < RECORD_MS;
-            enum davy_state was = d.state, s = davy_tick(&d, now, start, reset, test);
+            enum davy_state was = d.state, s = davy_tick(&d, now, start && allowed, reset, test);
             port_send(power, P_PERMIT, stamp(now, davy_permit(s)));
             if (s != was) printf("interlock: %s -> %s%s%s\n", davy_name(was), davy_name(s),
                                  s == TRIP_FAULT ? " " : "", s == TRIP_FAULT ? davy_why(d.fault) : "");

@@ -92,6 +92,18 @@ cheats() {
     # Without a policy, Davy cannot tell who sent what. It must say so, not carry on quietly.
     if [ "$POLICY" ]; then check "it says a security policy checks who sends what" guarded=1
     else check "it warns that no security policy checks who sends what" guarded=0; fi
+    # ...and, unless told it is only a demonstration, it will not start the machine.
+    if [ ! "$POLICY" ] && [ ! "$DAVY_UNGUARDED" ]; then
+        tested
+        $BIN/davy-cheat permit & cheat=$!; sleep 2; check "without a policy the power gate takes a permit from nobody" motor=0; wait $cheat
+        $BIN/davy-cheat order & cheat=$!; sleep 2; check "nor the breakers an order" motor=0; wait $cheat
+        ctl start; sleep 3; check "and Davy will not start the machine" state=LOCKED motor=0 guarded=0
+        DAVY_UNGUARDED=1; export DAVY_UNGUARDED
+        for n in interlock power rig; do sig $n KILL; done
+        launch power power_t 35; launch rig rig_t 20
+        sleep 2; launch interlock interlock_t 30; sleep 2 # once the sensors have found the new machine
+        echo "   (the rest runs with DAVY_UNGUARDED=1, as a demonstration without a policy would)"
+    fi
     ctl start; sleep 3; check "nor until an official has tested the sensors with gas" state=LOCKED motor=0 tested=0
     ready; check "start works in clean air" state=RUN motor=1 simple=1
     ctl gas 150; until_is air=150; sleep 3
@@ -133,7 +145,7 @@ cheats() {
 
     say "Cheat 1 again, on both sensors"
     ready; ctl sensor 4; ctl gas 300; until_is state=TRIP_FAULT; sleep 1
-    check "bagged: coal always sets gas free, so a sensor that sees none is covered" state=TRIP_FAULT motor=0 simple=1
+    check "bagged: in this simulated mine cutting always sets gas free, so a sensor that sees none is covered" state=TRIP_FAULT motor=0 simple=1
     ready; ctl sensor 5; ctl gas 300; until_is air=300
     check "lowered to the floor: air cannot clear that fast" state=TRIP_FAULT motor=0 simple=1
     ready; ctl sensor 4; sleep 12; ctl start; sleep 2
@@ -299,6 +311,8 @@ cheats() {
     echo; if [ $FAILS = 0 ]; then echo "All checks passed."; else echo "$FAILS checks failed."; fi
 }
 
+# A Mac has no security policy at all, so the demonstration there always says it runs without one.
+if [ ! $QNX ] && [ "$1" != cheat ]; then DAVY_UNGUARDED=1; export DAVY_UNGUARDED; fi
 up
 if [ "$1" = cheat ]; then cheats; down; exit $FAILS; fi
 CMD="$PWD/$BIN/davy-ctl"; [ $QNX ] || CMD="DAVY_DIR=$DAVY_DIR $CMD"
