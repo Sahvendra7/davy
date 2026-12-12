@@ -43,6 +43,8 @@ void port_only(int code, const char *type)
     only[only_count++].type = id;
 }
 
+bool port_guarded(void) { return secpol_type_id() != 0; }
+
 static bool welcome(int code, int scoid) /* a code may be allowed to several types */
 {
     uint32_t type = SECPOL_INVALID_TYPE;

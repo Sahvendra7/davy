@@ -59,10 +59,11 @@ static void readings(int c)
     bool rig = shm_peek(RIG, &r, sizeof r) && now - r.at < STALE_MS;
     char b[288];
     int n = snprintf(b, sizeof b,
-                     "{\"state\":\"%s\",\"why\":\"%s\",\"rig\":%s,\"gas\":%d,\"motor\":%s,\"simple\":%s,\"tested\":%s,\"who\":%d}",
+                     "{\"state\":\"%s\",\"why\":\"%s\",\"rig\":%s,\"gas\":%d,\"motor\":%s,\"simple\":%s,\"tested\":%s,\"who\":%d,\"guarded\":%s}",
                      alive ? davy_name(i.state) : "DEAD", davy_why(i.fault), rig ? "true" : "false", r.gas,
                      rig && r.motor ? "true" : "false", rig && r.simple ? "true" : "false",
-                     alive && i.tested ? "true" : "false", i.who);
+                     alive && i.tested ? "true" : "false", i.who,
+                     !alive || i.guarded ? "true" : "false");
     reply(c, "200 OK", "application/json", b, (size_t)n);
 }
 

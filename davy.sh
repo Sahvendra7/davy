@@ -89,6 +89,9 @@ cheats() {
     lines=$(cat "$RECORD" 2>/dev/null | wc -l)
     say "Normal running"
     sleep 1; check "nothing runs until someone presses start" state=LOCKED motor=0
+    # Without a policy, Davy cannot tell who sent what. It must say so, not carry on quietly.
+    if [ "$POLICY" ]; then check "it says a security policy checks who sends what" guarded=1
+    else check "it warns that no security policy checks who sends what" guarded=0; fi
     ctl start; sleep 3; check "nor until an official has tested the sensors with gas" state=LOCKED motor=0 tested=0
     ready; check "start works in clean air" state=RUN motor=1 simple=1
     ctl gas 150; until_is air=150; sleep 3

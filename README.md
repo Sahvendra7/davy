@@ -190,6 +190,8 @@ flowchart LR
   wires, signals and memory, though not its files. It does not hold back QNX's own services or its console. It cannot forge Davy's messages, but it can start a program *as* one of Davy's types, and then it
   can. A real product would give everything a type.
 - **Without the security policy,** any program running as root can order the power on. The Mac version has no policy.
+  Davy still runs, but says so: the interlock prints a warning when it starts, the screen shows a red banner, and
+  `davy-ctl status` reports `guarded=0`. It warns; it does not refuse to run.
 
 ## Run it on QNX
 

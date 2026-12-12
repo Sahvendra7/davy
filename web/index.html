@@ -37,6 +37,7 @@
   footer { padding: 20px 32px 26px; display: grid; gap: 14px; }
   #record { order: 3; margin-top: auto; font-size: 16px; }
   #said { min-height: 1.45em; font-weight: 600; }
+  #unguarded { font-weight: 700; padding: 0.4em 0.8em; background: var(--danger); color: var(--danger-ink); }
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .row > span { width: 5em; }
   button { font: inherit; font-weight: 600; padding: 9px 16px; border: 2px solid #8398a3; border-radius: 4px; background: none;
@@ -94,6 +95,7 @@
 </main>
 
 <footer>
+  <p id="unguarded" role="alert" hidden>No security policy is loaded. Davy cannot tell who sent what, so any root program could order the power on.</p>
   <p id="said" aria-live="polite"></p>
   <div id="play" hidden>
     <div class="row"><span>Cheat</span>
@@ -187,7 +189,9 @@ async function live() {
   try {
     const r = await fetch("status.json", { cache: "no-store" });
     if (!r.ok) throw 0;
-    show(await r.json());
+    const s = await r.json();
+    show(s);
+    $("unguarded").hidden = s.guarded !== false;
     const text = await (await fetch("record", { cache: "no-store" })).text();
     tell([...text.matchAll(/^(\d{4}-\S+Z) (\w+) \S+ ?(\w*)/gm)].map((m) => m.slice(1)));
   } catch { show({ rig: false, gas: 0 }); }

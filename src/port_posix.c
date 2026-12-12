@@ -38,6 +38,7 @@ void port_open(const char *name)
 }
 
 void port_only(int code, const char *type) { (void)code; (void)type; }
+bool port_guarded(void) { return false; }
 
 bool port_wait(int64_t until, int *code, int64_t *value)
 {

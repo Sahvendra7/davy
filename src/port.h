@@ -35,6 +35,7 @@ int64_t now_ms(void);
 void port_open(const char *name);                          /* be reachable under this name   */
 /* On QNX, ignores this message unless the kernel says it came from a program of this type. */
 void port_only(int code, const char *type);
+bool port_guarded(void); /* is a security policy loaded, so that port_only() works? Never on a Mac */
 bool port_wait(int64_t until, int *code, int64_t *value);  /* false when the time is up      */
 int port_peer(const char *name);                           /* connects in the background     */
 bool port_ready(int peer);
@@ -44,7 +45,7 @@ void port_tell(int peer, int code, int64_t value);
 
 /* Published for the screen to read. The interlock reads one: its own old locks when it restarts, which can only
  * keep the power off, never turn it on. */
-struct interlock_status { int64_t at; int state, gas, locks, fault, who, peak[2], took[2]; bool tested; };
+struct interlock_status { int64_t at; int state, gas, locks, fault, who, peak[2], took[2]; bool tested, guarded; };
 /* What each gas sensor measured: the last HEADS_KEPT stamped readings, each with its number, at index number % HEADS_KEPT.
  * The machine writes them; each sensor's program reads its own. */
 enum { HEADS_KEPT = 8 };

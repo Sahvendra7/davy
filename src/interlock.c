@@ -23,6 +23,9 @@ int main(void)
     if (old.state != RUN) { d.fault = old.fault; d.who = old.who; }
     bool start = false, reset = false, test = false;
     printf("interlock: %s\n", davy_name(d.state));
+    bool guarded = port_guarded();
+    if (!guarded) fputs("interlock: WARNING: no security policy is loaded, so it cannot tell who sent what."
+                        " Any root program can order the power on.\n", stderr);
 
     for (;;) {
         int64_t now = now_ms();
@@ -33,7 +36,7 @@ int main(void)
             if (s != was) printf("interlock: %s -> %s%s%s\n", davy_name(was), davy_name(s),
                                  s == TRIP_FAULT ? " " : "", s == TRIP_FAULT ? davy_why(d.fault) : "");
             *screen = (struct interlock_status){ now, s, d.gas, d.locks, d.fault, d.who, { d.peak[0], d.peak[1] },
-                                                { d.took[0], d.took[1] }, davy_tested(&d, now) };
+                                                { d.took[0], d.took[1] }, davy_tested(&d, now), guarded };
             start = reset = test = false;
             next = now + TICK_MS;
         }
