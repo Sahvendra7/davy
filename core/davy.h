@@ -39,7 +39,8 @@ enum {
     TEST_GAS = 220, TEST_PASS = 198, TEST_TOP = 242, /* what an official tests the sensors with, and the least and most they may read */
     RESPOND_MS = 30000,   /* ...this soon, as IEC 60079-29-1 asks           */
     TEST_MS = 60000,      /* give up on the gas test                        */
-    TEST_LASTS_MS = 24 * 60 * 60 * 1000 /* no start without a test this recent */
+    TEST_LASTS_MS = 24 * 60 * 60 * 1000 /* no running without a test this recent. A demonstration interval, from no rule:
+                                         * the US rule asks a calibration every 31 days (30 CFR 75.342) */
 };
 
 struct davy {

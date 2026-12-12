@@ -166,6 +166,9 @@ static enum davy_state next(struct davy *d, int64_t now, bool start, bool reset,
         return LOCKED;
     }
     if (d->gas >= GAS_TRIP) return TRIP_GAS;
+    /* The last gas test is too old: stop, until an official tests the sensors again and somebody presses Start.
+     * Not a lock: nothing went wrong, so the crew need no reset, only a test. */
+    if ((checking(d) || d->state == RUN) && !davy_tested(d, now)) return LOCKED;
     if (checking(d)) {
         if (!lasted(d, d->t_proof, PROOF_MS)) return d->state;
         return d->state == CHECK ? CHECK2 : d->gas < GAS_WARN ? RUN : LOCKED;

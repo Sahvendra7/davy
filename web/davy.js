@@ -94,6 +94,7 @@ class Davy {
       return "LOCKED";
     }
     if (this.gas >= GAS_TRIP) return "TRIP_GAS";
+    if ((this.checking || this.state === "RUN") && !this.tested(now)) return "LOCKED"; // the last gas test is too old
     if (this.checking) {
       if (!this.lasted(this.proof, PROOF_MS)) return this.state;
       return this.state === "CHECK" ? "CHECK2" : this.gas < GAS_WARN ? "RUN" : "LOCKED";

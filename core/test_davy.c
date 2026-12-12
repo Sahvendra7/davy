@@ -163,10 +163,10 @@ static void test_gas(void)
     running(); gas = 300; go(500, false, false); gas = 40; go(4000, false, false); gas_test(TEST_GAS);
     OK(d.state == LOCKED && davy_tested(&d, now));
 
-    /* It wears off, but never stops a machine that is already running. */
+    /* It wears off, and then stops even a machine that is already running (see expiry()). */
     now += TEST_LASTS_MS;
     fresh(); d.t_test = now - TEST_LASTS_MS; OK(davy_tested(&d, now)); OK(!davy_tested(&d, now + 1) && go(3000, true, false) == LOCKED);
-    running(); d.t_test = now - TEST_LASTS_MS; OK(go(3000, false, false) == RUN);
+    running(); d.t_test = now - TEST_LASTS_MS; OK(go(3000, false, false) == LOCKED && !motor());
     running(); gas = 200; go(500, false, false); gas = 40; go(4000, false, false);
     OK(go(3000, true, false) == RUN);                               /* ordinary gas does not spoil it */
 }
@@ -420,6 +420,7 @@ static void trace(void)
                 printf("r %d %d %d %d %lld\n", g, h, m, b, (long long)at);
             }
             if (ONE_IN(100)) d.recorded = !d.recorded;
+            if (d.t_test >= 0 && ONE_IN(150)) { d.t_test -= TEST_LASTS_MS; printf("x %d\n", TEST_LASTS_MS); } /* a day passes */
             bool start = rand() % 8 == 0, reset = rand() % 20 == 0, test = n == test_at || ONE_IN(60);
             davy_tick(&d, now, start, reset, test);
             printf("t %lld %d %d %d %d %d %d %d\n", (long long)now, start, reset, test, d.state, d.fault, d.recorded,
@@ -440,11 +441,47 @@ static void stamps(void)
     }
 }
 
+/* The last gas test lasts TEST_LASTS_MS. Once it is older, the machine stops, and only a new test and a fresh press
+ * of Start let it run again. Never by itself. */
+static void expiry(void)
+{
+    int64_t big[] = { 2 * (int64_t)TEST_LASTS_MS, (int64_t)1 << 40, (int64_t)1 << 52 }; /* however long QNX has been up */
+    for (int k = 0; k < 3; k++) {
+        now = big[k];
+        running(); d.t_test = now - TEST_LASTS_MS + TICK_MS;      /* expires two ticks from now */
+        OK(go(TICK_MS, false, false) == RUN && davy_tested(&d, now)); /* exactly TEST_LASTS_MS old: still good */
+        OK(go(TICK_MS, false, false) == LOCKED && !motor());          /* a millisecond more is too old */
+        OK(!davy_tested(&d, now) && go(4000, true, false) == LOCKED); /* and Start does nothing */
+        OK(go(60000, false, false) == LOCKED);                        /* nor does waiting */
+        gas_test(TEST_GAS); OK(go(2000, true, false) == RUN && motor()); /* a new test does */
+    }
+    /* A whole shift and more, tick by tick: it runs for exactly as long as the test lasts. */
+    running(); int64_t tested = d.t_test;
+    OK(go((int)(TEST_LASTS_MS - (now - tested)), false, false) == RUN);
+    OK(go(TICK_MS, false, false) == LOCKED && !motor());
+
+    /* Running out during the start check is no better. */
+    fresh(); d.t_test = now - TEST_LASTS_MS + 2 * TICK_MS;
+    OK(go(TICK_MS, true, false) == CHECK); go(2000, false, false); OK(d.state == LOCKED && !motor());
+    /* Nor while stopped for gas: once it clears, Start alone will not do. */
+    running(); gas = 300; OK(go(200, false, false) == TRIP_GAS); gas = 40; go(3000, false, false);
+    d.t_test = now - TEST_LASTS_MS - 1; OK(go(4000, true, false) == TRIP_GAS && !motor());
+    gas_test(TEST_GAS); OK(go(2000, true, false) == RUN);
+    /* A fault already throws the test away, so it outlives no lock. */
+    running(); stuck = true; go(4000, false, false); OK(d.state == TRIP_FAULT && !davy_tested(&d, now));
+    /* The gas limit waits for nothing: not for the other sensor to agree, nor for the coal rule's five seconds. */
+    running(); gas = 300; skew = 250; OK(go(TICK_MS, false, false) == TRIP_GAS && !motor()); /* one high, one low */
+    running(); OK(go(TICK_MS, false, false) == RUN); gas = 300; OK(go(TICK_MS, false, false) == TRIP_GAS); /* just after start */
+    /* Nor a restart. */
+    running(); davy_recover(&d, now, LOCKED, 0); OK(!davy_tested(&d, now) && go(4000, true, false) == LOCKED);
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && !strcmp(argv[1], "--trace")) { trace(); return 0; }
     tests();
     stamps();
+    expiry();
     test_gas();
     programs();
     puts(failures ? "core: FAILED" : "core: all tests pass");
