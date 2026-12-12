@@ -86,7 +86,8 @@ void davy_reading(struct davy *d, int gas, int other, bool motor, int closed, in
         if (d->state == TEST) gas_test(d, i, now[i], at);
         else if (now[i] < d->seen[i] - GAS_CLIFF || now[i] * 100 < d->seen[i] * CLIFF_SHARE) lock(d, TRIP_FAULT, FELL);
         if (d->state != RUN && d->state != TEST) d->idle[i] = now[i];
-        /* Cutting coal always sets gas free. A sensor that does not notice is covered. */
+        /* In this simulated mine, cutting always sets gas free at both sensors within COAL_MS. A real seam may not:
+         * see COAL_RISE. Here, a sensor that does not notice is taken to be covered. */
         else if (d->t_on >= 0 && at - d->t_on > COAL_MS) blind |= now[i] < d->idle[i] + COAL_RISE;
         d->seen[i] = now[i];
     }

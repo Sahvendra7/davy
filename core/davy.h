@@ -22,10 +22,11 @@ enum {
     GAS_CLEAN = 25,       /* this mine's air is never cleaner than this: set it on the spot */
     GAS_CLIFF = 30,       /* nor does it clear by more than this between two readings */
     CLIFF_SHARE = 60,     /* ...nor to less than this percentage of the last one, as a lowered sensor does */
-    COAL_RISE = 25,       /* cutting coal must raise every reading at least this much */
+    COAL_RISE = 25,       /* cutting coal must raise every reading at least this much. An assumption about this simulated
+                           * mine, not physics: fixed sensors in a real mine often see no rise for minutes. Measure it on site */
     TICK_MS = 100,        /* how often everything runs                      */
     STALE_MS = 1000,      /* a reading, permit or order older than this is void */
-    FLAT_MS = 3000,       /* a live sensor always moves a little            */
+    FLAT_MS = 3000,       /* a live sensor moves a little: true of the simulated ones; real ones that show 0.1% steps do not */
     GAS_DIFFER = 50, DIFFER_MS = 3000, /* two sensors further apart than this, for this long  */
     COAL_MS = 5000,       /* how soon the sensors must notice the cutting   */
     BLIND_MS = 3000,      /* how long a sensor may look covered             */
