@@ -31,12 +31,13 @@ void port_open(const char *name)
 
 /* The policy says who may connect, but a program may connect for one message and then send another.
  * So for the ones that matter, we ask the kernel who sent it. A program cannot lie about its type. */
-static struct { int code; uint32_t type; } only[8]; /* shortcut: davy-rig uses all 8; make room before adding one */
+static struct { int code; uint32_t type; } only[8]; /* davy-rig uses all 8 */
 static int only_count;
 
 void port_only(int code, const char *type)
 {
     if (secpol_type_id() == 0) return; /* running without a policy */
+    if (only_count == sizeof only / sizeof *only) { fputs("port_only: no room; make only[] bigger\n", stderr); exit(1); }
     only[only_count].code = code;
     uint32_t id = secpol_get_type_id(NULL, type);
     if (id == SECPOL_INVALID_TYPE) { perror(type); exit(1); }
