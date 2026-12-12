@@ -186,6 +186,9 @@ flowchart LR
   0.2% or more in the very reading it is lowered, the reading barely falls, and Davy runs on. The simulated gas never
   rises that fast, but real gas can. Lowering it when the gas was low used to slip through too, until Davy also counted
   a drop to under 3/5 of the last reading as a fall.
+- **The interlock, the power gate and the machine share one user.** QNX refuses pulses between users, and they talk in
+  pulses, so if one of them were hacked it could freeze the others. Freezing the interlock or the machine turns the
+  power off (tested). Giving each its own user would make the interlock wait on the others.
 - **A root program that QNX has given no type.** The policy keeps every typed program, even as root, away from Davy's
   wires, signals and memory, though not its files. It does not hold back QNX's own services or its console. It cannot forge Davy's messages, but it can start a program *as* one of Davy's types, and then it
   can. A real product would give everything a type.
