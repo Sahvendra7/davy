@@ -1,5 +1,6 @@
 /* Runs the logic against a pretend machine. "--trace" prints random runs for web/parity.mjs. */
 #include "davy.h"
+#include "port.h" /* only its stamps, which need no operating system */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -427,10 +428,23 @@ static void trace(void)
     }
 }
 
+/* A stamp must stay fresh, and old ones stale, however long QNX has been up: QNX's clock counts from boot. */
+static void stamps(void)
+{
+    for (int64_t now = 1000; now < (int64_t)1 << 40; now = now * 3 + 7) {
+        int64_t v = stamp(now, 1234);
+        OK(stamp_bits(v) == 1234);
+        OK(stamp_fresh(v, now) && stamp_fresh(v, now + STALE_MS));
+        OK(!stamp_fresh(v, now + STALE_MS + 1) && !stamp_fresh(v, now - 1));
+        OK(stamp_time(v, now + 250) == now && stamp_time(v, now - 1) < now - 1000); /* from the future: very old */
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && !strcmp(argv[1], "--trace")) { trace(); return 0; }
     tests();
+    stamps();
     test_gas();
     programs();
     puts(failures ? "core: FAILED" : "core: all tests pass");

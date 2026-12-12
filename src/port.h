@@ -16,15 +16,17 @@ enum { P_PERMIT = 1, P_ORDER, P_READING1, P_READING2, P_MACHINE, P_START, P_RESE
        P_SIMPLE_DEAD, P_TEST, P_WRITTEN, P_LEND };
 
 /* Permits, orders and readings carry the time they were made, so old ones queued
- * behind a frozen program are worthless. Low 31 bits: the content. The time wraps after
- * 49 days without a reboot, and then nothing is fresh, so the power goes off. */
-static inline int64_t stamp(int64_t now, int bits) { return (int64_t)((uint64_t)now << 31) | bits; }
-static inline int64_t stamp_time(int64_t v) { return v >> 31; }
-static inline int stamp_bits(int64_t v) { return (int)(v & 0x7fffffff); }
-static inline bool stamp_fresh(int64_t v, int64_t now)
+ * behind a frozen program are worthless. Low 31 bits: the content. High 33 bits: the time, which
+ * wraps every 99 days, so ages are counted round the wrap. One from the future looks 99 days old. */
+enum { STAMP_SHIFT = 31 };
+static inline int64_t stamp(int64_t now, int bits) { return (int64_t)((uint64_t)now << STAMP_SHIFT) | bits; }
+static inline int64_t stamp_age(int64_t v, int64_t now)
 {
-    return now - stamp_time(v) >= 0 && now - stamp_time(v) <= STALE_MS;
+    return (int64_t)(((uint64_t)now - ((uint64_t)v >> STAMP_SHIFT)) & (UINT64_MAX >> STAMP_SHIFT));
 }
+static inline int64_t stamp_time(int64_t v, int64_t now) { return now - stamp_age(v, now); }
+static inline int stamp_bits(int64_t v) { return (int)(v & 0x7fffffff); }
+static inline bool stamp_fresh(int64_t v, int64_t now) { return stamp_age(v, now) <= STALE_MS; }
 /* What each message holds: gas, or the machine's motor and breakers; then its number. */
 enum { READ_VALUE = 0x3fff, READ_COUNT = 14 };
 

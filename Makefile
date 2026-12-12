@@ -23,7 +23,7 @@ build/qnx/davy-%: src/%.c src/port_qnx.c src/port_common.c core/davy.c src/port.
 	@mkdir -p $(@D)
 	$(QCC) $(WARN) -D_QNX_SOURCE $(filter %.c,$^) -lsocket -lsecpol -o $@
 
-build/test: core/test_davy.c core/davy.c core/davy.h
+build/test: core/test_davy.c core/davy.c core/davy.h src/port.h
 	@mkdir -p $(@D)
 	$(CC) $(WARN) -fsanitize=address,undefined $(filter %.c,$^) -o $@
 

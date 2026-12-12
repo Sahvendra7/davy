@@ -47,7 +47,7 @@ int main(void)
         if (code == P_WRITTEN && value > written && value <= now_ms()) written = value; /* never from the future */
         if (code == P_READING1 || code == P_READING2 || code == P_MACHINE) {
             int b = stamp_bits(value), who = code == P_READING1 ? SENSOR_1 : code == P_READING2 ? SENSOR_2 : MACHINE;
-            davy_hear(&d, who, b & READ_VALUE, b >> READ_COUNT & COUNT_MASK, stamp_time(value));
+            davy_hear(&d, who, b & READ_VALUE, b >> READ_COUNT & COUNT_MASK, stamp_time(value, now_ms()));
         }
     }
 }
