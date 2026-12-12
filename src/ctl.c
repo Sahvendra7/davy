@@ -21,10 +21,10 @@ static int status(void)
     int64_t now = now_ms();
     bool alive = shm_peek(INTERLOCK, &i, sizeof i) && now - i.at < STALE_MS;
     if (!shm_peek(RIG, &r, sizeof r) || now - r.at > STALE_MS) { puts("rig=dead"); return 1; }
-    printf("state=%s why=%s motor=%d air=%d gas=%d sensor=%d other=%d simple=%d cheat=%d bridge=%d tested=%d who=%d guarded=%d\n",
+    printf("state=%s why=%s motor=%d air=%d gas=%d sensor=%d other=%d simple=%d cheat=%d bridge=%d tested=%d who=%d guarded=%d test_left=%d\n",
            alive ? davy_name(i.state) : "DEAD", alive && i.state == TRIP_FAULT ? davy_why(i.fault) : "none",
            r.motor, r.air, r.gas, r.sensor, r.other, r.simple, r.cheat, r.bridge, alive && i.tested,
-           alive && i.state == TRIP_FAULT ? i.who : 0, alive && i.guarded);
+           alive && i.state == TRIP_FAULT ? i.who : 0, alive && i.guarded, alive ? i.test_left : -1);
     return 0;
 }
 

@@ -168,6 +168,7 @@ class Mine {
   }
   status() {
     return { state: this.alive ? this.davy.state : "DEAD", why: this.davy.fault, rig: true, gas: this.gas, motor: this.motor,
-             simple: this.simple || this.bridge === 1, tested: this.davy.tested(this.now) };
+             simple: this.simple || this.bridge === 1, tested: this.davy.tested(this.now), sensors: this.davy.seen,
+             test_left: this.davy.tested(this.now) ? Math.floor((this.davy.passed + TEST_LASTS_MS - this.now) / 1000) : -1 };
   }
 }

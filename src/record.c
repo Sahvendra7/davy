@@ -36,7 +36,7 @@ int main(int argc, char **argv)
             continue;
         }
         char why[128];
-        snprintf(why, sizeof why, "%s", s == TRIP_FAULT ? davy_why(i.fault) : "");
+        snprintf(why, sizeof why, "%s", s == TRIP_FAULT ? davy_why(i.fault) : last == RUN && s == LOCKED ? "expired: the last gas test ran out" : "");
         if (s == TRIP_FAULT && i.who)
             snprintf(why, sizeof why, "%s: %s", davy_why(i.fault),
                      i.who == 1 ? "sensor 1's program" : i.who == 2 ? "sensor 2's program" : "the machine's program");

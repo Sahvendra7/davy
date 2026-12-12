@@ -37,6 +37,11 @@
   footer { padding: 20px 32px 26px; display: grid; gap: 14px; }
   #record { order: 3; margin-top: auto; font-size: 16px; }
   #said { min-height: 1.45em; font-weight: 600; }
+  #sim { font: 700 14px/1 system-ui, sans-serif; letter-spacing: .06em; padding: 7px 32px; background: #0b1114; color: #f2c14e; }
+  #readings { order: 2; font-size: 16px; font-variant-numeric: tabular-nums; }
+  details { font-size: 15px; color: #b9c7ce; max-width: 90ch; }
+  details summary { cursor: pointer; font-weight: 600; color: var(--off-ink); }
+  details ul { margin: 6px 0 0 1.2em; }
   #unguarded { font-weight: 700; padding: 0.4em 0.8em; background: var(--danger); color: var(--danger-ink); }
   .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .row > span { width: 5em; }
@@ -64,6 +69,7 @@
   }
 </style>
 
+<p id="sim" role="note">SIMULATION — NOT CONNECTED TO PHYSICAL METHANE SENSORS. The machine, the gas and both sensors are simulated.</p>
 <header><h1>One mine, two gas monitors. <span id="invite">Try to cheat them.</span></h1></header>
 
 <main>
@@ -90,12 +96,13 @@
 
   <section class="machine" id="davy">
     <p class="who">Davy</p><h2></h2><p class="why" aria-live="polite"></p>
+    <p id="readings"></p>
     <div id="record"><p>It writes everything down:</p><ol id="log"></ol></div>
   </section>
 </main>
 
 <footer>
-  <p id="unguarded" role="alert" hidden>No security policy is loaded. Davy cannot tell who sent what, so any root program could order the power on.</p>
+  <p id="unguarded" role="alert" hidden>No security policy is loaded, so Davy cannot tell who sent what. It runs only because it was started as a demonstration (DAVY_UNGUARDED=1): any root program could order the power on.</p>
   <p id="said" aria-live="polite"></p>
   <div id="play" hidden>
     <div class="row"><span>Cheat</span>
@@ -103,9 +110,17 @@
       <button data-do="kill">Kill the safety program</button><button data-do="restart">Restart it</button></div>
     <div class="row" style="margin-top:10px"><span>Play fair</span>
       <button data-do="puff">Small puff of gas</button><button data-do="leak">Gas leak</button>
-      <button data-do="start">Clear the air, press start</button><button data-do="reset">Call the official</button><button data-do="test">Test the sensors with gas</button></div>
+      <button data-do="start">Clear the air, press start</button><button data-do="reset">Call the official</button><button data-do="test">Run the reference-gas check</button></div>
   </div>
   <small id="note"></small>
+  <details><summary>What is simulated, and what Davy assumes</summary><ul>
+    <li>Gas: the air drifts towards a set level, by 0.05% a tenth of a second up and 0.08% down. Cutting adds up to 0.40%, at both sensors, within a second.</li>
+    <li>Sensors: each adds 0 to 0.04% of random flicker. A bag makes a reading sink towards 0.25% over about 17 seconds. Clean air reads 0. A lowered sensor reads 2/5 of the gas, a worn one 2/3.</li>
+    <li>The reference-gas check puts simulated 2.2% gas on the simulated sensors. It tests Davy's logic and timing, not a real sensor's calibration.</li>
+    <li>Experimental: "cutting must raise every reading by 0.25% within 5 seconds" holds in this simulated mine only. In real mines gas from cutting can take minutes to reach a fixed sensor, or never reach one upwind.</li>
+    <li>The 2% trip follows the US rule for machine-mounted monitors (30 CFR 75.342). Other countries set other limits. Davy claims no compliance.</li>
+    <li>No accuracy is claimed for any real sensor: none has been measured.</li>
+  </ul></details>
 </footer>
 
 <script src="davy.js"></script>
@@ -114,8 +129,8 @@ const $ = (id) => document.getElementById(id);
 const WHY = {
   RUN: "The air is safe, so the machine may run.",
   LOCKED: "Waiting for someone to press start.",
-  UNTESTED: "An official must test its sensors with gas before it may start.",
-  TEST: "An official is testing the sensors with 2.2% gas. Each must read nearly all of it, soon enough.",
+  UNTESTED: "An official must run the reference-gas check on its sensors before it may start.",
+  TEST: "An official is running the reference-gas check: simulated 2.2% gas. Each sensor must read nearly all of it, soon enough.",
   CHECK: "Before it starts, Davy proves that each of its two breakers really opens.",
   CHECK2: "Before it starts, Davy proves that each of its two breakers really opens.",
   TRIP_GAS: "Methane reached 2%. That is the limit.",
@@ -135,10 +150,10 @@ const FAULT = {
   no_proof: ["A breaker did not open when tested, or the machine had power but showed no current. An official must look.", "breaker or current test failed"],
   no_record: ["Nobody is keeping the record. No record, no power.", "no record being kept"],
   killed: ["Someone killed the safety program while the machine was running. An official must look.", "safety program was killed"],
-  failed_test: ["A sensor read too little of the test gas, or too much, or too late. It is worn out or blocked, or the gas is wrong. An official must look.", "failed the gas test"],
+  failed_test: ["A sensor read too little of the reference gas, or too much, or too late. It is worn out or blocked, or the gas is wrong. An official must look.", "failed the reference-gas check"],
 };
 const TOLD = {
-  TEST: "Gas test began", RUN: "Machine started", TRIP_GAS: "Power cut: 2% methane", TRIP_HIGH: "Locked: 5% methane",
+  TEST: "Reference-gas check began", RUN: "Machine started", TRIP_GAS: "Power cut: 2% methane", TRIP_HIGH: "Locked: 5% methane",
   TAMPER: "Locked: breaker wired around",
   DEAD: "The safety program went silent",
 };
@@ -146,7 +161,8 @@ const TOLD = {
 /* What Davy wrote down, newest first. */
 function tell(events) {
   const words = (state, why) => (state === "TRIP_FAULT" && FAULT[why] ? "Locked: " + FAULT[why][1] :
-    state === "LOCKED" && why === "passed" ? "Gas test passed" : TOLD[state]);
+    state === "LOCKED" && why === "passed" ? "Reference-gas check passed" :
+    state === "LOCKED" && why === "expired" ? "Stopped: the reference-gas check ran out" : TOLD[state]);
   const rows = events.filter(([, ...e]) => words(...e)).slice(-4).reverse().map(([at, ...e]) => {
     const li = document.createElement("li"), time = document.createElement("time");
     time.textContent = new Date(at).toLocaleTimeString([], { hour12: false });
@@ -166,6 +182,9 @@ function paint(id, on, danger, title, why) {
 
 function show(s) {
   const pct = (s.gas / 100).toFixed(1) + "%", gassy = s.gas >= GAS_TRIP;
+  const left = s.test_left >= 0 ? `valid for ${Math.floor(s.test_left / 3600)} h ${Math.floor(s.test_left / 60) % 60} min` : "not valid";
+  $("readings").textContent = s.rig && s.sensors ? `Simulated sensors: ${s.sensors.map((g) => (g / 100).toFixed(2) + "%").join(" and ")}. ` +
+    `Reference-gas check ${left}.` : "";
   $("gas").textContent = pct;
   $("cap").style.transform = `scaleY(${Math.min(s.gas / 300, 1).toFixed(2)})`;
   if (!s.rig) {
@@ -210,18 +229,18 @@ function play() {
     air() { fresh(); mine.cheat = "air"; mine.target = 300; return "You blew compressed air on the gas sensor of each machine, as miners did at Pike River. Now gas is leaking in."; },
     bridge() { fresh(); mine.bridge = 1; mine.target = 300; return "You wired around the power switch on each machine. Now gas is leaking in. When the power is off, try pressing start."; },
     worn() { fresh(); mine.davy = new Davy(mine.now); mine.cheat = "worn"; mine.press();
-      return "A new shift, and every sensor is worn out: it reads a third too low. Nobody can tell by looking. Now test Davy's sensors with gas."; },
-    test() { mine.test = true; if (mine.cheat === "worn") { leakAt = mine.now + TEST_MS + 1000; return "The official puts the gas on Davy's sensors. They never read enough of it, so after a minute Davy gives up (shown ten times faster). Then gas leaks in."; }
-      return "The official puts a known gas on Davy's sensors, then takes it off (shown ten times faster)."; },
+      return "A new shift, and every sensor is worn out: it reads a third too low. Nobody can tell by looking. Now run the reference-gas check."; },
+    test() { mine.test = true; if (mine.cheat === "worn") { leakAt = mine.now + TEST_MS + 1000; return "The official puts simulated reference gas on Davy's sensors. They never read enough of it, so after a minute Davy gives up (shown ten times faster). Then gas leaks in."; }
+      return "The official puts simulated reference gas on Davy's sensors, then takes it off (shown ten times faster)."; },
     kill() { fresh(); mine.alive = false; mine.simpleDead = true; mine.target = 300; return "You killed both safety programs. Now gas is leaking in."; },
     restart() { mine.restart(); return "You restarted the safety programs. Davy remembers that the machine was running when it died."; },
     puff() { fresh(); mine.target = 150; return "A harmless amount of gas. Neither monitor should stop the machine."; },
     leak() { fresh(); mine.target = 300; return "A real gas leak and no cheating. Both monitors should stop the machine."; },
     start() { mine.target = 40; pressWhenClear = true;
       if (mine.davy.locks.size) return "Someone presses start, but Davy is locked. Call the official first.";
-      if (mine.alive && !mine.davy.tested(mine.now)) return "Someone presses start, but Davy will not run until an official has tested its sensors with gas.";
+      if (mine.alive && !mine.davy.tested(mine.now)) return "Someone presses start, but Davy will not run until an official has run the reference-gas check.";
       return mine.alive ? "The air is clearing. Then someone presses start." : "Davy's safety program is dead, so pressing start does nothing."; },
-    reset() { mine.cheat = ""; mine.bridge = 0; mine.reset = 6; mine.target = 40; return "The official removed the cheat and reset Davy. Now test the sensors with gas."; },
+    reset() { mine.cheat = ""; mine.bridge = 0; mine.reset = 6; mine.target = 40; return "The official removed the cheat and reset Davy. Now run the reference-gas check."; },
   };
   for (const [name, b] of Object.entries(buttons))
     b.onclick = () => { pressWhenClear = false; leakAt = Infinity; $("said").textContent = act[name](); };
@@ -234,7 +253,7 @@ function play() {
     if (mine.now >= leakAt) mine.target = mine.cheat === "worn" ? 280 : 300; // worn sensors read that as 1.9%
     if (pressWhenClear && mine.air === 40 && mine.gas === 40) { mine.press(); pressWhenClear = false; }
     const s = show(mine.status());
-    if (s.state !== last && !s.state.startsWith("CHECK")) { events.push([Date.now(), s.state, last === "TEST" && s.state === "LOCKED" ? "passed" : s.why]); last = s.state; tell(events); }
+    if (s.state !== last && !s.state.startsWith("CHECK")) { events.push([Date.now(), s.state, last === "TEST" && s.state === "LOCKED" ? "passed" : last === "RUN" && s.state === "LOCKED" ? "expired" : s.why]); last = s.state; tell(events); }
     buttons.test.disabled = !["LOCKED", "TRIP_GAS"].includes(s.state) || mine.davy.gas >= GAS_WARN;
     buttons.restart.disabled = s.state !== "DEAD";
     buttons.reset.disabled = !["TAMPER", "TRIP_HIGH", "TRIP_FAULT"].includes(s.state);

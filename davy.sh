@@ -316,10 +316,13 @@ if [ ! $QNX ] && [ "$1" != cheat ]; then DAVY_UNGUARDED=1; export DAVY_UNGUARDED
 up
 if [ "$1" = cheat ]; then cheats; down; exit $FAILS; fi
 CMD="$PWD/$BIN/davy-ctl"; [ $QNX ] || CMD="DAVY_DIR=$DAVY_DIR $CMD"
+# With the policy, only the official's and the start button's types may give orders, so say which to use.
+OFF=$CMD CREW=$CMD; [ "$POLICY" ] && OFF="on -T official_t -u $OFFICIAL $CMD" CREW="on -T panel_t -u $PANEL $CMD"
 echo "Davy is running: http://localhost:$PORT    Stop with Ctrl-C."
 echo "In another terminal:"
-echo "  $CMD test         (an official tests the sensors, then put gas 220 on them and take it off: gas 40)"
-echo "  $CMD start"
-echo "  $CMD gas 300      (hundredths of a percent, so 3%)"
-echo "  $CMD reset        (clears a lock)"
+echo "  $OFF test         (the official's reference-gas check: then put gas 220 on the sensors, and take it off: gas 40)"
+echo "  $CREW start"
+echo "  $CREW gas 300      (hundredths of a percent, so 3%)"
+echo "  $OFF reset        (clears a lock)"
+echo "  $CMD status"
 wait
