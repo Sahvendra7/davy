@@ -5,6 +5,8 @@
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <fcntl.h>
+#include <sys/mman.h>
 #include <secpol/secpol.h>
 #include <sys/dispatch.h>
 #include <sys/iomsg.h>
@@ -29,7 +31,7 @@ void port_open(const char *name)
 
 /* The policy says who may connect, but a program may connect for one message and then send another.
  * So for the ones that matter, we ask the kernel who sent it. A program cannot lie about its type. */
-static struct { int code; uint32_t type; } only[8];
+static struct { int code; uint32_t type; } only[8]; /* shortcut: davy-rig uses all 8; make room before adding one */
 static int only_count;
 
 void port_only(int code, const char *type)
@@ -41,18 +43,34 @@ void port_only(int code, const char *type)
     only[only_count++].type = id;
 }
 
-static bool welcome(int code, int scoid)
+static bool welcome(int code, int scoid) /* a code may be allowed to several types */
 {
+    uint32_t type = SECPOL_INVALID_TYPE;
+    bool asked = false;
     for (int i = 0; i < only_count; i++) {
         if (only[i].code != code) continue;
-        struct _client_info *who;
-        if (ConnectClientInfoExt(scoid, &who, _NTO_CLIENTINFO_GETGROUPS | _NTO_CLIENTINFO_GETTYPEID) == -1) return false;
-        /* The type comes right after the groups. */
-        bool yes = (who->flags & _NTO_CI_FULL_GROUPS) && (uint32_t)who->cred.grouplist[who->cred.ngroups] == only[i].type;
-        ClientInfoExtFree(&who);
-        return yes;
+        if (!asked) {
+            struct _client_info *who;
+            if (ConnectClientInfoExt(scoid, &who, _NTO_CLIENTINFO_GETGROUPS | _NTO_CLIENTINFO_GETTYPEID) == -1) return false;
+            /* The type comes right after the groups. */
+            if (who->flags & _NTO_CI_FULL_GROUPS) type = (uint32_t)who->cred.grouplist[who->cred.ngroups];
+            ClientInfoExtFree(&who);
+            asked = true;
+        }
+        if (type == only[i].type) return true;
     }
-    return true;
+    return !asked;
+}
+
+static int lent = -1; /* the memory with no name, if this program lends one */
+
+void *shm_lend(const char *name, size_t size)
+{
+    lent = shm_open(SHM_ANON, O_RDWR | O_CREAT, 0600);
+    void *p = MAP_FAILED;
+    if (lent >= 0 && ftruncate(lent, (off_t)size) == 0) p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, lent, 0);
+    if (p == MAP_FAILED) { perror(name); exit(1); }
+    return p;
 }
 
 bool port_wait(int64_t until, int *code, int64_t *value)
@@ -73,6 +91,12 @@ bool port_wait(int64_t until, int *code, int64_t *value)
             if (m.type == _IO_CONNECT) MsgReply(id, EOK, NULL, 0);
             else if (m.type == MESSAGE && info.msglen == sizeof m.message) {
                 bool ok = welcome(m.message.code, info.scoid); /* ask while the sender must wait, and so cannot leave */
+                if (m.message.code == P_LEND) { /* a read-only handle that only that process can use, once */
+                    shm_handle_t h = 0;
+                    if (!ok || lent < 0 || shm_create_handle(lent, info.pid, O_RDONLY, &h, 0) == -1) h = 0;
+                    MsgReply(id, EOK, &h, sizeof h);
+                    continue;
+                }
                 MsgReply(id, EOK, NULL, 0);
                 if (!ok) continue;
                 *code = m.message.code;
@@ -130,4 +154,19 @@ void port_tell(int peer, int code, int64_t value)
     TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &second, NULL);
     /* A long-lived sender (the recorder) must reconnect after the receiver restarts. A timeout is not a broken line. */
     if (MsgSend(peers[peer].coid, &m, sizeof m, NULL, 0) == -1 && errno != ETIMEDOUT) peers[peer].broken = true;
+}
+
+const void *shm_borrow(int peer, const char *name, size_t size)
+{
+    struct message m = { .type = MESSAGE, .code = P_LEND };
+    shm_handle_t h = 0;
+    uint64_t second = 1000000000;
+    (void)name;
+    if (!port_ready(peer)) return NULL;
+    TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY, NULL, &second, NULL);
+    if (MsgSend(peers[peer].coid, &m, sizeof m, &h, sizeof h) == -1) { if (errno != ETIMEDOUT) peers[peer].broken = true; return NULL; }
+    int fd = h ? shm_open_handle(h, O_RDONLY) : -1;
+    void *p = fd < 0 ? MAP_FAILED : mmap(NULL, size, PROT_READ, MAP_SHARED, fd, 0);
+    if (fd >= 0) close(fd);
+    return p == MAP_FAILED ? NULL : p;
 }

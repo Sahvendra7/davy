@@ -22,10 +22,10 @@ allow login_t self:ability { setuid setgid };   # it uses these to stop being ro
 allow interlock_t power_t:channel     connect;   # only the interlock may permit power
 allow power_t     rig_t:channel       connect;   # the gate drives the breakers
 allow rig_t       interlock_t:channel connect;   # current readings
-allow rig_t       sensor1_t:channel   connect;   # what each sensor smells
-allow rig_t       sensor2_t:channel   connect;
-allow sensor1_t   interlock_t:channel connect;   # gas readings. Each may send only its own
+allow sensor1_t   interlock_t:channel connect;   # gas readings, which they read from the rig's memory. Each may send only its own
 allow sensor2_t   interlock_t:channel connect;
+allow sensor1_t   rig_t:channel       connect;   # to borrow what they measured, read-only
+allow sensor2_t   rig_t:channel       connect;
 allow panel_t     interlock_t:channel connect;   # start
 allow official_t  interlock_t:channel connect;   # reset, gas test
 allow panel_t     rig_t:channel       connect;   # demo controls: gas, bag, bridge
@@ -36,10 +36,6 @@ allow record_t    interlock_t:channel connect;   # the record's heartbeat. Davy 
 allow_attach power_t     /dev/name/local/davy-power;
 allow_attach interlock_t /dev/name/local/davy-interlock;
 allow_attach rig_t       /dev/name/local/davy-rig;
-allow_attach sensor1_t   /dev/name/local/davy-sensor1;
-allow_attach sensor2_t   /dev/name/local/davy-sensor2;
-allow sensor1_t   self:ability { nonroot public_channel nonroot pathspace };
-allow sensor2_t   self:ability { nonroot public_channel nonroot pathspace };
 allow power_t     self:ability { nonroot public_channel nonroot pathspace };
 allow interlock_t self:ability { nonroot public_channel nonroot pathspace };
 allow rig_t       self:ability { nonroot public_channel nonroot pathspace };
@@ -47,6 +43,8 @@ allow rig_t       self:ability { nonroot public_channel nonroot pathspace };
 # QNX rejects a type with no abilities at all, so these get one they would have anyway.
 allow visitor_t self:ability pgrp;
 allow record_t  self:ability pgrp;
+allow sensor1_t self:ability pgrp; # the sensors own no channel and no name
+allow sensor2_t self:ability pgrp;
 
 # QNX's networking asks for this before it lets a typed program open a socket.
 ability network/jailroot;

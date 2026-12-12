@@ -9,12 +9,11 @@
 #define INTERLOCK "davy-interlock"
 #define RIG "davy-rig"
 #define RECORD "davy-record"
-#define SENSOR1 "davy-sensor1"
-#define SENSOR2 "davy-sensor2"
+#define HEADS "davy-heads"
 
 /* Pulse codes */
-enum { P_PERMIT = 1, P_ORDER, P_HEAD, P_READING1, P_READING2, P_MACHINE, P_START, P_RESET, P_GAS, P_SENSOR, P_BRIDGE,
-       P_SIMPLE_DEAD, P_TEST, P_WRITTEN };
+enum { P_PERMIT = 1, P_ORDER, P_READING1, P_READING2, P_MACHINE, P_START, P_RESET, P_GAS, P_SENSOR, P_BRIDGE,
+       P_SIMPLE_DEAD, P_TEST, P_WRITTEN, P_LEND };
 
 /* Permits, orders and readings carry the time they were made, so old ones queued
  * behind a frozen program are worthless. Low 31 bits: the content. The time wraps after
@@ -46,7 +45,15 @@ void port_tell(int peer, int code, int64_t value);
 /* Published for the screen to read. The interlock reads one: its own old locks when it restarts, which can only
  * keep the power off, never turn it on. */
 struct interlock_status { int64_t at; int state, gas, locks, fault, who, peak[2], took[2]; bool tested; };
+/* What each gas sensor measured: the last HEADS_KEPT stamped readings, each with its number, at index number % HEADS_KEPT.
+ * The machine writes them; each sensor's program reads its own. */
+enum { HEADS_KEPT = 8 };
+struct heads { int64_t head[2][HEADS_KEPT]; };
 struct rig_status { int64_t at; int air, gas, sensor, other, motor, cheat, bridge, simple; };
 void *shm_publish(const char *name, size_t size);
+/* Memory with no name, which nobody else can open, not even root. A program port_only() allows to send P_LEND may
+ * borrow it, read-only. Elsewhere it is a named file like the rest. */
+void *shm_lend(const char *name, size_t size);
+const void *shm_borrow(int peer, const char *name, size_t size); /* NULL if not now; munmap() it when done */
 bool shm_peek(const char *name, void *copy, size_t size);
 #endif

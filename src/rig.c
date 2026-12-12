@@ -7,8 +7,13 @@ int main(void)
 {
     port_open(RIG);
     port_only(P_ORDER, "power_t");
-    int interlock = port_peer(INTERLOCK), one = port_peer(SENSOR1), two = port_peer(SENSOR2), code, count = 0;
+    port_only(P_LEND, "sensor1_t"); /* what the sensors measured, read-only */
+    port_only(P_LEND, "sensor2_t");
+    int demo[] = { P_GAS, P_SENSOR, P_BRIDGE, P_SIMPLE_DEAD, P_START }; /* the sensors may connect now, so name who may press */
+    for (int i = 0; i < 5; i++) port_only(demo[i], "panel_t");
+    int interlock = port_peer(INTERLOCK), code, count = 0;
     struct rig_status *screen = shm_publish(RIG, sizeof *screen);
+    struct heads *heads = shm_lend(HEADS, sizeof *heads);
     int air = 40, target = 40, cut = 0, sensor = 40, other = 40, cheat = SENSOR_OK, bridge = 0;
     double sealed = 40;
     bool motor = false, simple = false, simple_dead = false;
@@ -35,8 +40,9 @@ int main(void)
             if (sensor >= GAS_TRIP && !simple_dead) simple = false;
 
             count = (count + 1) & COUNT_MASK;
-            port_send(one, P_HEAD, stamp(now, sensor | count << READ_COUNT));
-            port_send(two, P_HEAD, stamp(now, other | count << READ_COUNT));
+            /* One store each, so a sensor's program never sees half of one. */
+            __atomic_store_n(&heads->head[0][count % HEADS_KEPT], stamp(now, sensor | count << READ_COUNT), __ATOMIC_RELEASE);
+            __atomic_store_n(&heads->head[1][count % HEADS_KEPT], stamp(now, other | count << READ_COUNT), __ATOMIC_RELEASE);
             port_send(interlock, P_MACHINE, stamp(now, motor | orders << 1 | count << READ_COUNT));
             *screen = (struct rig_status){ now, air, gas, sensor, other, motor, cheat, bridge,
                                            simple || (bridge & PERMIT_SWITCH) };

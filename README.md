@@ -110,8 +110,8 @@ To cheat it yourself with buttons, open [web/index.html](web/index.html) in a br
 
 ```mermaid
 flowchart LR
-  RIG["davy-rig<br/>simulated machine"] -->|gas| S1["davy-sensor1"]
-  RIG -->|gas| S2["davy-sensor2"]
+  RIG["davy-rig<br/>simulated machine"] -.->|lends what it measured, read-only| S1["davy-sensor1"]
+  RIG -.->|lends, read-only| S2["davy-sensor2"]
   RIG -->|current| INT["davy-interlock<br/>decides"]
   S1 -->|reading| INT
   S2 -->|reading| INT
@@ -179,8 +179,12 @@ flowchart LR
 - **Real sensors.** They [take 10 to 33 seconds to respond](https://cdc.gov/niosh/publications/numbered/2010-141.html), and
   two in different places differ honestly. Davy's three seconds and half a percent suit the simulation, and would need
   tuning on real ones.
-- **A hacked sensor program.** The sensors still share a user with the safety program, so one could freeze it, which cuts the power,
-  or fake what it reports to the record. Only the start button and the official's program are kept apart.
+- **A hacked sensor program.** Each sensor's program has its own user and type, so it cannot freeze Davy's other programs
+  or change what they publish. It can still lie about its own gas. Davy notices one liar that disagrees with the other
+  sensor, not two that agree.
+- **Both sensors lowered just as the machine starts.** In the first half second of cutting the gas is still low, so the
+  drop does not look like a fall, and the lowered readings still look like real air. Davy runs on. A model of the logic
+  alone misses it in up to 20 of 25 tries. `make cheat` checks this case, and fails on it now and then for this reason.
 - **A root program that QNX has given no type.** The policy keeps every typed program, even as root, away from Davy's
   wires, signals and memory, though not its files. It does not hold back QNX's own services or its console. It cannot forge Davy's messages, but it can start a program *as* one of Davy's types, and then it
   can. A real product would give everything a type.

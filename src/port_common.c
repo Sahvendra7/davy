@@ -53,3 +53,19 @@ bool shm_peek(const char *name, void *copy, size_t size)
     munmap(p, size);
     return true;
 }
+
+#ifndef __QNXNTO__
+void *shm_lend(const char *name, size_t size) { return shm_publish(name, size); }
+
+const void *shm_borrow(int peer, const char *name, size_t size)
+{
+    char path[128];
+    struct stat st;
+    (void)peer;
+    int fd = shared(name, O_RDONLY, path);
+    if (fd < 0) return NULL;
+    void *p = fstat(fd, &st) == 0 && st.st_size >= (off_t)size ? mmap(NULL, size, PROT_READ, MAP_SHARED, fd, 0) : MAP_FAILED;
+    close(fd);
+    return p == MAP_FAILED ? NULL : p;
+}
+#endif

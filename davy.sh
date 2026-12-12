@@ -13,13 +13,14 @@ FAILS=0
 # Their own users, so that they can neither freeze Davy's programs nor change what those publish.
 PANEL=803:803 OFFICIAL=804:804
 RECORD_T=record_t # the recorder's type in policy/davy.secpol
+SENSOR1=805:805 SENSOR2=806:806
 if [ ! $QNX ]; then DAVY_DIR=$(mktemp -d /tmp/davy.XXXXXX) || exit 1; export DAVY_DIR; fi
 
 launch() { # name type priority args...
     name=$1 type=$2 pri=$3; shift 3
-    # QNX refuses pulses between users, so the programs that send them share one. The screen, the record
-    # and the buttons each have their own.
-    case $name in view) uid=801;; record) uid=802;; *) uid=800;; esac
+    # QNX refuses pulses between users, so the programs that send them share one. The screen, the record,
+    # the buttons and each sensor have their own, and send ordinary messages, which Davy checks.
+    case $name in view) uid=801;; record) uid=802;; sensor1) uid=${SENSOR1%:*};; sensor2) uid=${SENSOR2%:*};; *) uid=800;; esac
     if [ $QNX ]; then on -p "$pri" ${POLICY:+-T "$type" -u $uid:$uid} $BIN/davy-"$name" "$@" &
     else $BIN/davy-"$name" "$@" & eval "pid_$name=$!"
     fi
@@ -47,7 +48,7 @@ up() {
 }
 down() {
     for n in view record rig sensor1 sensor2 interlock power; do sig $n KILL; done
-    if [ $QNX ]; then rm -f /dev/shmem/davy-interlock /dev/shmem/davy-rig /dev/shmem/davy-record /dev/shmem/davy.pid; return; fi
+    if [ $QNX ]; then rm -f /dev/shmem/davy-interlock /dev/shmem/davy-rig /dev/shmem/davy-heads /dev/shmem/davy-record /dev/shmem/davy.pid; return; fi
     rm -f "$DAVY_DIR"/davy-*
     rmdir "$DAVY_DIR" 2>/dev/null
 }
@@ -197,7 +198,7 @@ cheats() {
     launch sensor2 sensor2_t 25; ready; check "and it runs again when that is put right" state=RUN motor=1
     sig sensor1 STOP; sleep 2; sig sensor1 CONT; sleep 1
     check "the other one frozen" state=TRIP_FAULT why=silent who=1 motor=0
-    ready; ${POLICY:+on -T sensor1_t -u 800:800} $BIN/davy-cheat reading & cheat=$!; sleep 3
+    ready; ${POLICY:+on -T sensor1_t -u $SENSOR1} $BIN/davy-cheat reading & cheat=$!; sleep 3
     if [ "$POLICY" ]; then check "one cannot speak for the other: the kernel knows who sent it" state=RUN motor=1
     else check "forged readings do not fit the numbering" state=TRIP_FAULT why=out_of_step who=2 motor=0; fi
     wait $cheat
@@ -226,7 +227,7 @@ cheats() {
         check "it forges clean gas readings" state=TRIP_GAS motor=0
         wait $cheat
         ctl gas 40; until_is air=40; sleep 2
-        on -T sensor1_t -u 800:800 $BIN/davy-cheat start & cheat=$!; sleep 5
+        on -T sensor1_t -u $SENSOR1 $BIN/davy-cheat start & cheat=$!; sleep 5
         check "a sensor's program cannot press start" state=TRIP_GAS motor=0
         wait $cheat
         $BIN/davy-cheat start & cheat=$!; sleep 5
@@ -254,6 +255,23 @@ cheats() {
         sig record KILL; $screen $BIN/davy-cheat written & cheat=$!; sleep 4
         check "the recorder is dead and the screen forges its heartbeat: the power still goes off" state=TRIP_FAULT why=no_record motor=0
         wait $cheat; launch record $RECORD_T 10 "$RECORD"
+        # The gas passes the trip level after about 2.5 seconds, and the forger stops after 5.
+        ready; ctl gas 300; $screen $BIN/davy-cheat heads & cheat=$!; sleep 4
+        check "it replaces what the sensors measured, held where they were, and the gas still cuts the power" state=TRIP_GAS motor=0
+        wait $cheat; rm -f /dev/shmem/davy-heads; ctl gas 40; sig rig KILL; launch rig rig_t 20
+        sleep 2 # the sensors notice a new machine within a second; a reset before that would be undone
+
+        say "Hack a sensor's program. It may lie about its own gas, but must not touch Davy"
+        ready; sensor="on -T sensor1_t -u $SENSOR1"
+        for n in interlock power rig sensor2; do
+            pid=$(pidin -F %a -p davy-$n | tail -n 1); pid=${pid##* }
+            $sensor sh -c "kill -STOP $pid" 2>/dev/null; got "it cannot freeze davy-$n" $? 1
+            sig $n CONT
+        done
+        for n in interlock rig; do
+            $sensor sh -c "true 3<>/dev/shmem/davy-$n" 2>/dev/null; got "nor change what davy-$n reports" $? 1
+        done
+        check "and the machine never noticed" state=RUN why=none motor=1
     fi
 
     say "The record"
