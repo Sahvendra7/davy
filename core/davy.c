@@ -82,12 +82,12 @@ void davy_reading(struct davy *d, int gas, int other, bool motor, int closed, in
     if (d->state == RUN && motor && d->t_on < 0) d->t_on = at;
     for (int i = 0; i < 2; i++) {
         if (now[i] != d->seen[i]) d->t_moved[i] = at;
+        if (now[i] < GAS_CLEAN) lock(d, TRIP_FAULT, BLIND); /* first, so that a sensor this low is called covered */
         if (d->state == TEST) gas_test(d, i, now[i], at);
-        else if (now[i] < d->seen[i] - GAS_CLIFF) lock(d, TRIP_FAULT, FELL);
+        else if (now[i] < d->seen[i] - GAS_CLIFF || now[i] * 100 < d->seen[i] * CLIFF_SHARE) lock(d, TRIP_FAULT, FELL);
         if (d->state != RUN && d->state != TEST) d->idle[i] = now[i];
         /* Cutting coal always sets gas free. A sensor that does not notice is covered. */
         else if (d->t_on >= 0 && at - d->t_on > COAL_MS) blind |= now[i] < d->idle[i] + COAL_RISE;
-        if (now[i] < GAS_CLEAN) lock(d, TRIP_FAULT, BLIND);
         d->seen[i] = now[i];
     }
     if (d->state == RUN && falling(d)) lock(d, TRIP_FAULT, FELL);

@@ -21,6 +21,7 @@ enum {
     GAS_HIGH = 500,       /* a common sensor can read falsely low beyond its range */
     GAS_CLEAN = 25,       /* this mine's air is never cleaner than this: set it on the spot */
     GAS_CLIFF = 30,       /* nor does it clear by more than this between two readings */
+    CLIFF_SHARE = 60,     /* ...nor to less than this percentage of the last one, as a lowered sensor does */
     COAL_RISE = 25,       /* cutting coal must raise every reading at least this much */
     TICK_MS = 100,        /* how often everything runs                      */
     STALE_MS = 1000,      /* a reading, permit or order older than this is void */

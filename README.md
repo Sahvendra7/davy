@@ -39,7 +39,7 @@ is learned or kept between runs. It found holes that we had missed:
 | What the robot did | What we changed |
 |---|---|
 | Bagged both sensors | The coal test |
-| Lowered both sensors to the floor just as the gas rose, because methane floats | Air does not clear in an instant. A sudden drop locks it |
+| Lowered both sensors to the floor just as the gas rose, because methane floats | Air does not clear in an instant. A sudden drop locks it, and so does a drop to under 3/5 of the last reading |
 | Restarted Davy every few seconds, before a covered sensor was found out | Killing Davy while the machine runs locks it |
 | Froze Davy, moved the sensors, and woke it up | Any gap in the readings locks it |
 | Jammed Start down, then bagged both sensors: Davy restarted the machine with nobody pressing | A press counts only after Start was let go for two seconds, now inside the tested logic |
@@ -182,9 +182,10 @@ flowchart LR
 - **A hacked sensor program.** Each sensor's program has its own user and type, so it cannot freeze Davy's other programs
   or change what they publish. It can still lie about its own gas. Davy notices one liar that disagrees with the other
   sensor, not two that agree.
-- **Both sensors lowered just as the machine starts.** In the first half second of cutting the gas is still low, so the
-  drop does not look like a fall, and the lowered readings still look like real air. Davy runs on. A model of the logic
-  alone misses it in up to 20 of 25 tries. `make cheat` checks this case, and fails on it now and then for this reason.
+- **Both sensors lowered during a fast surge of gas.** A lowered sensor reads about 2/5 of the gas. If the gas jumps by
+  0.2% or more in the very reading it is lowered, the reading barely falls, and Davy runs on. The simulated gas never
+  rises that fast, but real gas can. Lowering it when the gas was low used to slip through too, until Davy also counted
+  a drop to under 3/5 of the last reading as a fall.
 - **A root program that QNX has given no type.** The policy keeps every typed program, even as root, away from Davy's
   wires, signals and memory, though not its files. It does not hold back QNX's own services or its console. It cannot forge Davy's messages, but it can start a program *as* one of Davy's types, and then it
   can. A real product would give everything a type.

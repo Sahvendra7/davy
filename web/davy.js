@@ -1,6 +1,6 @@
 // The browser copy of core/davy.c. parity.mjs checks that the two always agree. It leaves out davy_hear():
 // a page is one program, so it has no separate ones to go quiet or out of step.
-const GAS_WARN = 100, GAS_TRIP = 200, GAS_HIGH = 500, GAS_CLEAN = 25, GAS_CLIFF = 30, GAS_DIFFER = 50, COAL_RISE = 25;
+const GAS_WARN = 100, GAS_TRIP = 200, GAS_HIGH = 500, GAS_CLEAN = 25, GAS_CLIFF = 30, CLIFF_SHARE = 60, GAS_DIFFER = 50, COAL_RISE = 25;
 const STALE_MS = 1000, FLAT_MS = 3000, DIFFER_MS = 3000, COAL_MS = 5000, BLIND_MS = 3000;
 const TEST_GAS = 220, TEST_PASS = 198, TEST_TOP = 242, RESPOND_MS = 30000, TEST_MS = 60000, TEST_LASTS_MS = 24 * 60 * 60 * 1000;
 const PRESS_MS = 2000, LIVE_MS = 500, PROOF_MS = 500, CHECK_MS = 3000, FALL_WINDOW = 20, FALL = 5, FALL_WINDOWS = 3;
@@ -49,11 +49,11 @@ class Davy {
     if (this.state === "RUN" && motor && this.on < 0) this.on = at;
     [gas, other].forEach((g, i) => {
       if (g !== this.seen[i]) this.moved[i] = at;
+      if (g < GAS_CLEAN) this.lock("TRIP_FAULT", "blind");
       if (this.state === "TEST") this.gasTest(i, g, at);
-      else if (g < this.seen[i] - GAS_CLIFF) this.lock("TRIP_FAULT", "fell");
+      else if (g < this.seen[i] - GAS_CLIFF || g * 100 < this.seen[i] * CLIFF_SHARE) this.lock("TRIP_FAULT", "fell");
       if (this.state !== "RUN" && this.state !== "TEST") this.idle[i] = g;
       else if (this.on >= 0 && at - this.on > COAL_MS && g < this.idle[i] + COAL_RISE) blind = true;
-      if (g < GAS_CLEAN) this.lock("TRIP_FAULT", "blind");
     });
     this.seen = [gas, other];
     if (this.state === "RUN" && this.falling()) this.lock("TRIP_FAULT", "fell");

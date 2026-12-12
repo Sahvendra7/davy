@@ -327,6 +327,9 @@ static void tests(void)
     /* Air does not clear in an instant. The robot miner lowered both sensors just as the gas rose. */
     running(); go(8000, false, false); share = 40; OK(go(200, false, false) == TRIP_FAULT); locked(TRIP_FAULT, FELL);
     fresh(); gas = 150; go(1000, false, false); skew = 35; go(100, false, false); locked(TRIP_FAULT, FELL);
+    /* ...nor by more than 2/5 of itself. Lowered while the gas was low and rising, the drop was under 30. */
+    running(); cutting = 10; go(3000, false, false); share = 40; gas = 55; go(100, false, false); gas = 300;
+    OK(go(10000, false, false) == TRIP_FAULT); locked(TRIP_FAULT, FELL);
     /* Nor does it clear steadily for long. It bagged both, so the readings fell while the gas rose. */
     running(); go(5000, false, false); cutting = 118; go(2000, false, false);
     for (int i = 0; i < 80; i++) { cutting -= 1; go(100, false, false); }
