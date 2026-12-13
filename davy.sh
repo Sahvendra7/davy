@@ -1,6 +1,7 @@
 #!/bin/sh
 # ./davy.sh          run Davy with its screen on http://localhost:8077
 # ./davy.sh cheat    try every cheat and check the machine ends up off
+# ./davy.sh security on QNX with POLICY=1: who may reach what, as QNX enforces it, and which Davy programs run as whom
 # On QNX, POLICY=1 starts each program under its type in policy/davy.secpol, and not as root,
 # so that not even a root program of another type can signal it or write to its memory.
 cd "$(dirname "$0")" || exit 1
@@ -93,6 +94,38 @@ ready() { # put the machine back to normal and running
     ctl sensor 0; ctl bridge 0; ctl gas 40; until_is air=40
     official reset; official reset; official reset; sleep 1; tested
     ctl start; until_is "state=RUN why=none motor=1" || { check "the machine starts" state=RUN; }
+}
+
+# The policy's wires, as "type:channels it may reach". Every other connection must be refused by QNX itself.
+WIRES="interlock_t:power rig_t:interlock sensor1_t:interlock,rig sensor2_t:interlock,rig panel_t:interlock,rig official_t:interlock record_t:interlock power_t:rig view_t: visitor_t:"
+reach() { # type: the channels that a root program of that type reached ("?name": neither reached nor refused by the policy)
+    out=$(on -T "$1" $BIN/davy-probe connect) r=
+    for n in power interlock rig; do
+        case "$out" in *"davy-$n: allowed"*) r="$r${r:+,}$n";; *"davy-$n: refused (Operation not permitted)"*) ;; *) r="$r${r:+,}?$n";; esac
+    done
+    echo "$r"
+}
+rootcheck() { # threat B: a program running as root, but under a type that the policy restricts
+    for w in $WIRES; do
+        t=${w%%:*} want=${w#*:} r=$(reach "$t"); echo "MATRIX $t ${r:-nothing}"
+        got "root as $t reaches ${want:-none of the Davy programs}${want:+ and nothing else}" "$r" "$want"
+    done
+    pid=$(pidin -F %a -p davy-interlock | tail -n 1); pid=${pid##* }
+    for t in visitor_t view_t; do
+        out=$(on -T $t $BIN/davy-probe gain "$pid")
+        for w in "connect davy-power" "become interlock_t" "signal Davy" "become user 800"; do
+            case "$out" in *"then $w: refused (Operation not permitted)"*) r=refused;; *"then $w: allowed"*) r=allowed;; *) r="no answer";; esac
+            got "root as $t, even after asking for able_priv, cannot $w" $r refused
+        done
+    done
+    # What the policy does not stop, said every time, so that no one reads more into the passes above.
+    known() { if on -T visitor_t sh -c "$1" 2>/dev/null; then echo "KNOWN: root as visitor_t can still $2 (QNX allowed it)"
+              else echo "KNOWN NO LONGER: root as visitor_t could not $2"; fi; }
+    known "true 3>>'$STATE'" "open Davy's saved locks for writing: a damaged file locks the machine at the next start"
+    known "true 3>>'$RECORD'" "open the record for writing: davy-record --check finds a changed line"
+    known "true 3<>/dev/shmem/davy-interlock" "write the status Davy publishes for the screen (not what Davy decides on)"
+    known ": > $BIN/.probe && rm $BIN/.probe" "write beside Davy's programs: they could be replaced before the next start"
+    echo "KNOWN: root with no type (the login shell, QNX's own services): $($BIN/davy-probe connect | tail -n 3 | tr '\n' ' ')$($BIN/davy-probe become interlock_t | tail -n 1)"
 }
 
 cheats() {
@@ -310,6 +343,12 @@ cheats() {
         check "and the machine never noticed" state=RUN why=none motor=1
     fi
 
+    if [ "$POLICY" ]; then
+        say "Root, under any of Davy's types or none of them: QNX lets it reach only that type's wires"
+        ready; rootcheck
+        check "and the machine never noticed" state=RUN why=none motor=1
+    fi
+
     say "A reboot: the locks are kept on disk"
     ready; ctl sensor 3; until_is state=TRIP_FAULT; ctl sensor 0; reboot
     check "a lock outlasts a reboot" state=TRIP_FAULT why=stuck motor=0
@@ -412,6 +451,18 @@ if [ "${DAVY_SENSORS:-ideal}" != ideal ] && [ -z "$DAVY_COAL" ]; then DAVY_COAL=
 if [ ! $QNX ] && [ "$1" != cheat ]; then DAVY_UNGUARDED=1; export DAVY_UNGUARDED; fi
 up
 if [ "$1" = cheat ]; then cheats; down; exit $FAILS; fi
+if [ "$1" = security ]; then
+    [ $QNX ] && [ "$POLICY" ] || { echo "davy.sh security needs QNX and POLICY=1: it asks QNX's own security policy"; down; exit 2; }
+    echo "POLICY $(secpol -Q | head -1)"
+    case "$(secpol -Q | head -1)" in *immutable*) got "a policy is loaded, and nothing can change it until a reboot" yes yes;; *) got "a policy is loaded" no yes;; esac
+    for x in record:802 power:${POWER_UID:-800} sensor1:${SENSOR1%:*} sensor2:${SENSOR2%:*} rig:${RIG_UID:-800} interlock:800 view:801; do
+        u=$(pidin -F "%a %U" -p davy-${x%%:*} | awk 'NR > 1 { print $1, $2 }' | sort -u | awk '{ printf "%s ", $2 }')
+        echo "PROCESS davy-${x%%:*} ${u:-none}"; got "exactly one davy-${x%%:*}, as user ${x#*:}" "$u" "${x#*:} "
+    done
+    rootcheck
+    echo; if [ $FAILS = 0 ]; then echo "All checks passed."; else echo "$FAILS checks failed."; fi
+    down; exit $FAILS
+fi
 CMD="$PWD/$BIN/davy-ctl"; [ $QNX ] || CMD="DAVY_DIR=$DAVY_DIR $CMD"
 # With the policy, only the official's and the start button's types may give orders, so say which to use.
 OFF=$CMD CREW=$CMD; [ "$POLICY" ] && OFF="on -T official_t -u $OFFICIAL $CMD" CREW="on -T panel_t -u $PANEL $CMD"

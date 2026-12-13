@@ -1,7 +1,7 @@
 # make        build for this machine      make qnx   build for QNX 8.0 (ARM)
 # make test   check the safety logic      make cheat try every cheat, end to end
 # RELEASE=1   build into build/host-release or build/qnx-release, with no demonstration mode: DAVY_UNGUARDED is ignored
-PROGS := power interlock rig sensor1 sensor2 view record ctl cheat
+PROGS := power interlock rig sensor1 sensor2 view record ctl cheat probe
 WARN := -std=gnu11 -O2 -Wall -Wextra -Icore -Isrc
 QCC ?= qcc -Vgcc_ntoaarch64le
 R := $(if $(RELEASE),-release)

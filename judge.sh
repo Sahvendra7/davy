@@ -4,7 +4,10 @@
 # ./judge.sh qnx    on QNX 8.0 in QEMU: unit tests, then every check without the security policy and then with it,
 #                   demonstration and release builds. Start QNX first with qnx/boot.sh, and freshly: the policy stays
 #                   loaded until a reboot, so the checks without it must come first.
-# Each run's full output goes to evidence/<date>-<commit>-<mac|qnx>/, with SCORECARD.md: what passed, and the times.
+# ./judge.sh security   on QNX in QEMU: loads the policy, then asks QNX itself which program may reach which, as root
+#                   under each of Davy's types, and shows what the policy does not stop. Writes SECURITY_SCORECARD.md.
+#                   Run it last, or after a fresh boot: the policy it loads stays until a reboot.
+# Each run's full output goes to evidence/<date>-<commit>-<mac|qnx|security>/, with SCORECARD.md: what passed, and the times.
 cd "$(dirname "$0")" || exit 1
 where=${1:-mac}
 commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
@@ -17,6 +20,38 @@ run() { # name command...
     { "$@"; echo "exit $?"; } 2>&1 | clean > "$out/$name.txt"
     grep -c '^PASS' "$out/$name.txt" | sed 's/^/   passed: /'; grep '^FAIL' "$out/$name.txt"; tail -1 "$out/$name.txt"
 }
+
+if [ "$where" = security ]; then
+    qnx/ssh.sh true 2>/dev/null || { echo "QNX is not up: start it with qnx/boot.sh"; exit 1; }
+    run security env POLICY=1 qnx/run.sh security
+    qnx/ssh.sh 'uname -a; secpol -Q | head -1
+        for t in interlock_t power_t rig_t sensor1_t sensor2_t panel_t official_t record_t view_t visitor_t; do
+            echo "$t: $(secpol -f capability -t $t | grep -E "CHANNEL_CONNECT|SETTYPEID|ABLE_PRIV|SIGNAL|SETUID|XPROCESS" | tr -s " " | tr "\n" ";")"
+        done' | clean > "$out/policy.txt"
+    f=$out/security.txt
+    {
+        echo "# Davy security scorecard: commit $commit, $(date -u '+%Y-%m-%d %H:%M UTC')"
+        echo; echo "From QNX 8.0 itself, in QEMU, with Davy's policy loaded. Each row: a program running as **root** (uid 0)"
+        echo "under that security type, asking QNX to connect to each of Davy's three channels (\`davy-probe connect\`)."
+        echo; echo '```'; head -2 "$out/policy.txt"; echo '```'
+        echo; echo "| Root, as type | davy-power | davy-interlock | davy-rig |"; echo "|---|---|---|---|"
+        sed -n 's/^MATRIX //p' "$f" | while read -r t r; do
+            row="| $t"
+            for n in power interlock rig; do case ",$r," in *",$n,"*) row="$row | **allowed**";; *) row="$row | refused";; esac; done
+            echo "$row |"
+        done
+        echo; echo "\"refused\" is QNX's own answer, *Operation not permitted*: the policy gives each type \`channel_connect\` only to its wires."
+        echo; echo "| Checks (\`davy.sh security\`) | Passed | Failed |"; echo "|---|---:|---:|"
+        echo "| Processes, policy, wiring and escalation | $(grep -c '^PASS' "$f") | $(grep -c '^FAIL' "$f") |"
+        echo; grep -e '^PASS' -e '^FAIL' "$f" | sed 's/^/- /'
+        echo; echo "What the policy does not stop, measured in the same run:"; echo
+        grep '^KNOWN' "$f" | sed 's/^KNOWN[A-Z ]*: /- /'
+        echo; echo "The privileged abilities each type holds under the loaded policy (\`secpol -f capability\`) are in policy.txt."
+    } > "$out/SECURITY_SCORECARD.md"
+    echo; cat "$out/SECURITY_SCORECARD.md"
+    ! grep -q '^FAIL' "$out"/*.txt
+    exit
+fi
 
 if [ "$where" = qnx ]; then
     qnx/ssh.sh true 2>/dev/null || { echo "QNX is not up: start it with qnx/boot.sh"; exit 1; }

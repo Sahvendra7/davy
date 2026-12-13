@@ -33,7 +33,8 @@ It is not one mine. [The inquiry into Pike River](https://pikeriver.royalcommiss
    and a `SCORECARD.md` to `evidence/`. The runs behind this README are in [evidence/](evidence/).
 4. **Reaction time.** The simulated machine times each trip, from the first reading of 2% or more to the order that
    opens its breakers, with and without busy programs below Davy's priority: see the scorecards. Davy's budget is 310 ms.
-5. **Where it loses.** [What it cannot do](#what-it-cannot-do) lists the attacks that still beat it. They are not hidden.
+5. **Root.** `./judge.sh security` shows, from QNX, which program may reach which as root, in a table, and what root still can do.
+6. **Where it loses.** [What it cannot do](#what-it-cannot-do) lists the attacks that still beat it. They are not hidden.
 
 ## Davy never trusts a quiet sensor
 
@@ -208,6 +209,10 @@ flowchart LR
   131,733 times in one test run. The screen, the record and a restarted interlock now copy whole snapshots, or know they
   did not (a seqlock). An interlock that died half way through writing assumes it was running, and locks.
 - **The policy file is the wiring diagram.** It lists which programs may talk to which, and the kernel refuses the rest, even as root.
+  QNX compiles each wire into the `channel_connect` ability, limited to the types at the other end, and gives a typed
+  program no other privileged ability. `./judge.sh security` asks QNX itself, with `davy-probe`, running as root under each
+  type: each reaches only its own wires, and none can change its type, signal Davy, change user, or win back any of
+  this by asking for `able_priv` (QNX answers "EOK" to that, and changes nothing: the policy locks the abilities).
 - **Davy does not stop at the policy.** The start button must talk to Davy, so the policy lets it. We hacked it and it kept
   the machine running in 3% methane. Now every permit, order, reading and reset is checked: the receiver asks the kernel
   which program sent it, and drops it if it is the wrong one. A root program outside the policy is refused in the same way.
@@ -221,6 +226,7 @@ flowchart LR
 | The browser copy makes the same decisions as the C code, step for step | That the coal rule works in a real mine: the one mine dataset we tried says it does not, at fixed sensors |
 | No plan of up to three robot tricks keeps the machine cutting in gas for over ten seconds, over 50 seeds | Tamper resistance: bridging both breakers, replaying both sensors, and root all beat it |
 | Gas over 2% opens the breakers within 310 ms on QNX in QEMU, also with busy programs below Davy's priority: worst 205 ms in 48 trips ([evidence/](evidence/)) | Reaction time on hardware: QEMU's is guest time |
+| As root under any of Davy's types, a program reaches only its own wires, and cannot change type, signal Davy or change user, even after asking for `able_priv` (`./judge.sh security`, 31 checks) | Root with no type: QNX's own services and the login shell. They can do all of it |
 | The robot reaches every fault Davy can report, including a failed reference-gas check | Any robot trick against the saved locks or the record file: it models the logic, not the disk |
 | With simulated sensors other than the ideal ones, the coal rule locks honest shifts, and is switched off (`build/coal`) | How any real sensor behaves |
 
@@ -282,7 +288,8 @@ flowchart LR
   follows the start check still turns the power on (tried, with `davy-cheat sequence`), as the machine's own program
   could. Only a second, independent way to open a breaker would.
 - **A root program that QNX has given no type.** The policy keeps every typed program, even as root, away from Davy's
-  wires, signals and memory, though not its files. It does not hold back QNX's own services or its console. It cannot forge Davy's messages, but it can start a program *as* one of Davy's types, and then it
+  wires, signals and memory, though not its files, nor the status the interlock publishes for the screen, which it could make
+  show the wrong thing (Davy decides on its own copy). It does not hold back QNX's own services or its console. It cannot forge Davy's messages, but it can start a program *as* one of Davy's types, and then it
   can. A real product would give everything a type.
 - **Without the security policy,** nothing checks who sent what. So Davy, the power gate and the breakers refuse to run the
   machine. To try Davy anyway, set `DAVY_UNGUARDED=1`, as `./davy.sh` does on a Mac, which has no policy. Then any program
@@ -299,6 +306,7 @@ qnx/image.sh                    # build a bootable QNX disk with the security po
 qnx/boot.sh                     # start QNX. Leave it running
 POLICY=1 qnx/run.sh cheat       # in another terminal: every cheat, on QNX
 ./judge.sh qnx                  # or all of it, without the policy and then with it, into evidence/ (needs a fresh boot)
+./judge.sh security             # then: who may reach what as root, from QNX itself, into evidence/.../SECURITY_SCORECARD.md
 ```
 
 Without `POLICY=1`, Davy will not run the machine on QNX. `qnx/run.sh cheat` checks that, then tries the rest without a policy.

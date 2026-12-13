@@ -18,6 +18,9 @@ derive_type default privsep login_t;
 allow login_t self:ability { setuid setgid };   # it uses these to stop being root
 
 # The wires. The kernel refuses these types any connection not listed here, even when they run as root.
+# QNX compiles each line into the channel_connect ability of the first type, limited to the second, and a typed
+# program gets no privileged ability that is not written here (settypeid, able_priv, signal, setuid: none of Davy's
+# types has them), so not even root can widen its wires. ./judge.sh security asks QNX, as root under every type.
 # A root program with no type at all (QNX's own services, the console) is not held back.
 allow interlock_t power_t:channel     connect;   # only the interlock may permit power
 allow power_t     rig_t:channel       connect;   # the gate drives the breakers
