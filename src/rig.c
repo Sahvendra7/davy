@@ -22,6 +22,10 @@ int main(void)
     bool motor = false, simple = false, simple_dead = false;
     struct gate order;
     int64_t value, next = 0;
+    /* A stopwatch, for measuring Davy: from the first reading of 2% or more it publishes while running, to the order
+     * that opens its breakers. It changes nothing: it only watches. */
+    int64_t over = -1;
+    int trip_ms = -1, trips = 0;
     gate_init(&order);
     bool allowed = port_allowed(); /* without a policy anyone could send the order */
     setvbuf(stdout, NULL, _IOLBF, 0);
@@ -51,6 +55,8 @@ int main(void)
             /* Hardware watchdog: no fresh order from the power gate opens both breakers. */
             int orders = gate_obey(&order, now);
             motor = (orders | bridge) == (PERMIT_SWITCH | PERMIT_BREAKER);
+            if (over >= 0 && !motor) { trip_ms = (int)(now - over); trips++; over = -1; } /* a lapsed order opened them */
+            if (over < 0 && motor && (sensor >= GAS_TRIP || other >= GAS_TRIP)) over = now;
             if (sensor >= GAS_TRIP && !simple_dead) simple = false;
 
             count = (count + 1) & COUNT_MASK;
@@ -58,12 +64,16 @@ int main(void)
             __atomic_store_n(&heads->head[0][count % HEADS_KEPT], stamp(now, sensor | count << READ_COUNT), __ATOMIC_RELEASE);
             __atomic_store_n(&heads->head[1][count % HEADS_KEPT], stamp(now, other | count << READ_COUNT), __ATOMIC_RELEASE);
             port_send(interlock, P_MACHINE, stamp(now, motor | orders << 1 | count << READ_COUNT));
-            struct rig_status shown = { 0, now, air, gas, sensor, other, motor, cheat, bridge, simple || (bridge & PERMIT_SWITCH) };
+            struct rig_status shown = { 0, now, air, gas, sensor, other, motor, cheat, bridge, simple || (bridge & PERMIT_SWITCH), trip_ms, trips };
             snap_write(screen, &shown, sizeof shown);
             next = now + TICK_MS;
         }
         if (!port_wait(next, &code, &value)) continue;
-        if (code == P_ORDER && allowed) { int64_t at = now_ms(); gate_hear(&order, stamp_bits(value), stamp_time(value, at), at); }
+        if (code == P_ORDER && allowed) {
+            int64_t at = now_ms();
+            gate_hear(&order, stamp_bits(value), stamp_time(value, at), at);
+            if (over >= 0 && (gate_obey(&order, at) | bridge) != (PERMIT_SWITCH | PERMIT_BREAKER)) { trip_ms = (int)(at - over); trips++; over = -1; }
+        }
         if (code == P_GAS && value >= 0 && value <= GAS_MAX) target = (int)value;
         if (code == P_SENSOR) cheat = (int)value;
         if (code == P_BRIDGE) bridge = (int)value & 3;

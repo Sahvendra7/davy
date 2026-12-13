@@ -101,7 +101,7 @@ struct interlock_status { uint32_t seq; int64_t at; int state, gas, locks, fault
  * The machine writes them; each sensor's program reads its own. */
 enum { HEADS_KEPT = 8 };
 struct heads { int64_t head[2][HEADS_KEPT]; };
-struct rig_status { uint32_t seq; int64_t at; int air, gas, sensor, other, motor, cheat, bridge, simple; };
+struct rig_status { uint32_t seq; int64_t at; int air, gas, sensor, other, motor, cheat, bridge, simple, trip_ms, trips; };
 void *shm_publish(const char *name, size_t size);
 /* Memory with no name, which nobody else can open, not even root. A program port_only() allows to send P_LEND may
  * borrow it, read-only. Elsewhere it is a named file like the rest. */

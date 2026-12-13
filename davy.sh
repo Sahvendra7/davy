@@ -348,6 +348,32 @@ cheats() {
     check "the recorder dies during the recovery: still off" state=TRIP_FAULT why=no_record motor=0
     launch record $RECORD_T 10 "$RECORD"; sleep 2
 
+    say "Reaction time: gas over 2% to both breakers open, measured by the machine"
+    # The machine notes when it first publishes a reading of 2% or more while running, and when the order that opens
+    # its breakers arrives. Budget: the sensor's poll (a tenth of a tick), the interlock's tick, the power gate's tick,
+    # and one tick to spare. Measured in QEMU on QNX: guest time, not hardware timing.
+    budget=310 trips=${TRIPS:-8}
+    for load in idle busy; do
+        hogs=
+        if [ $load = busy ]; then # programs below Davy's priorities that never sleep, one per processor
+            for c in 1 2; do sh -c 'while :; do :; done' & hogs="$hogs $!"; done
+        fi
+        times= n=0
+        while [ $n -lt $trips ]; do
+            ready; before=$(ctl status | sed -n 's/.*trips=\([0-9]*\).*/\1/p')
+            ctl gas 300; until_is motor=0 >/dev/null
+            s=$(ctl status); after=$(echo "$s" | sed -n 's/.*trips=\([0-9]*\).*/\1/p')
+            [ "$after" = "$((before + 1))" ] && times="$times $(echo "$s" | sed -n 's/.*trip_ms=\([0-9-]*\).*/\1/p')"
+            n=$((n + 1))
+        done
+        [ "$hogs" ] && kill $hogs 2>/dev/null
+        got "$load: every trip measured" "$(echo $times | wc -w | tr -d ' ')" $trips
+        worst=$(for t in $times; do echo $t; done | sort -n | tail -1)
+        got "$load: every trip within $budget ms" "$([ "${worst:-99999}" -le $budget ] && echo yes)" yes
+        echo "TIMING: $load n=$(echo $times | wc -w | tr -d ' ') ms:$times (median $(for t in $times; do echo $t; done | sort -n | sed -n "$(( (trips + 1) / 2 ))p"), worst ${worst:-none})"
+    done
+    ctl gas 40; until_is air=40
+
     say "The record"
     tail -n +$((lines + 1)) "$RECORD" > "$RECORD.new"
     for what in "TEST" "LOCKED .* passed: official" "TRIP_FAULT .* failed_test: official" RUN TRIP_GAS TRIP_HIGH TRIP_FAULT TAMPER DEAD; do

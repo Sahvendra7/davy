@@ -22,6 +22,19 @@ It is not one mine. [The inquiry into Pike River](https://pikeriver.royalcommiss
 | A sensor stuck on one reading, and nobody looked into it | Power off after three seconds |
 | At least 14 reports of cheating. Written ones vanished | Keeps a record the crew cannot edit or delete |
 
+## For judges: five minutes
+
+1. **The idea.** A gas monitor that cannot be cheated quietly. The table above is a real inquiry's list of cheats; each
+   is tried, end to end, against Davy's own programs on QNX. Its own new idea, the coal rule, is below, with its limits.
+2. **What is QNX's job.** Seven programs, one job each, talking by QNX message passing. The kernel tells Davy who sent
+   each message, and the security policy decides who may send what: a hacked screen, button or sensor program cannot
+   order the power on, freeze Davy or touch its memory. See [How it works](#how-it-works).
+3. **Reproduce it.** `./judge.sh` on a Mac, `./judge.sh qnx` on QNX 8.0 in QEMU. Each writes every run's full output
+   and a `SCORECARD.md` to `evidence/`. The runs behind this README are in [evidence/](evidence/).
+4. **Reaction time.** The simulated machine times each trip, from the first reading of 2% or more to the order that
+   opens its breakers, with and without busy programs below Davy's priority: see the scorecards. Davy's budget is 310 ms.
+5. **Where it loses.** [What it cannot do](#what-it-cannot-do) lists the attacks that still beat it. They are not hidden.
+
 ## Davy never trusts a quiet sensor
 
 **Cutting raises the question. Test gas gives the answer.**
@@ -99,6 +112,7 @@ Then run the reference-gas check, or the machine will not start.
 ```sh
 make test          # the safety logic, the robot miner, and the sensor experiment (build/coal)
 make cheat         # every cheat, end to end (a few minutes)
+./judge.sh         # both, and the release build, with each run's output and a scorecard in evidence/
 ```
 
 To cheat it yourself with buttons, open [web/index.html](web/index.html) in a browser.
@@ -206,6 +220,7 @@ flowchart LR
 | Every cheat in `davy.sh` is caught, end to end, on QNX and on a Mac | Any real gas, sensor, breaker or machine |
 | The browser copy makes the same decisions as the C code, step for step | That the coal rule works in a real mine: the one mine dataset we tried says it does not, at fixed sensors |
 | No plan of up to three robot tricks keeps the machine cutting in gas for over ten seconds, over 50 seeds | Tamper resistance: bridging both breakers, replaying both sensors, and root all beat it |
+| Gas over 2% opens the breakers within 310 ms on QNX in QEMU, also with busy programs below Davy's priority (`./judge.sh qnx`) | Reaction time on hardware: QEMU's is guest time |
 | The robot reaches every fault Davy can report, including a failed reference-gas check | Any robot trick against the saved locks or the record file: it models the logic, not the disk |
 | With simulated sensors other than the ideal ones, the coal rule locks honest shifts, and is switched off (`build/coal`) | How any real sensor behaves |
 
@@ -283,6 +298,7 @@ On a Mac with Docker, QEMU and QNX SDP 8.0 in `~/qnx800` (including its QEMU and
 qnx/image.sh                    # build a bootable QNX disk with the security policy in it
 qnx/boot.sh                     # start QNX. Leave it running
 POLICY=1 qnx/run.sh cheat       # in another terminal: every cheat, on QNX
+./judge.sh qnx                  # or all of it, without the policy and then with it, into evidence/ (needs a fresh boot)
 ```
 
 Without `POLICY=1`, Davy will not run the machine on QNX. `qnx/run.sh cheat` checks that, then tries the rest without a policy.
