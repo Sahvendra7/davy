@@ -1,6 +1,8 @@
 /* The pretend mining machine, its two gas sensors and its breakers. The only simulated part of Davy.
  * It also runs a "simple" monitor for comparison: our own plain trip switch, not a real product. */
 #include "port.h"
+#include "model.h"
+#include <stdio.h>
 #include <stdlib.h>
 
 int main(void)
@@ -19,7 +21,13 @@ int main(void)
     bool motor = false, simple = false, simple_dead = false;
     int64_t order = 0, value, next = 0;
     bool allowed = port_allowed(); /* without a policy anyone could send the order */
+    setvbuf(stdout, NULL, _IOLBF, 0);
     srand((unsigned)now_ms());
+    /* DAVY_SENSORS: ideal (what it always did), lagged, stepped, drifting or diverse. See core/model.h */
+    int pair = sensor_pair(getenv("DAVY_SENSORS"));
+    if (pair < 0) pair = 0;
+    struct sensor_now model[2] = { { .dice = (uint32_t)rand() | 1 }, { .dice = (uint32_t)rand() | 1 } };
+    printf("rig: simulated sensors: %s\n", SENSOR_PAIRS[pair].name);
 
     for (;;) {
         int64_t now = now_ms();
@@ -32,8 +40,10 @@ int main(void)
             sealed = cheat == SENSOR_BAGGED || cheat == BOTH_BAGGED ? sealed + (25 - sealed) * TICK_MS / 17500 : gas;
             /* Methane floats, so near the floor a sensor sees less of it. */
             int seen = cheat == SENSOR_CLEAN_AIR ? 0 : cheat == BOTH_LOWERED ? gas * 2 / 5 : cheat == BOTH_WORN ? gas * 2 / 3 : (int)sealed;
-            if (cheat != SENSOR_STUCK) sensor = seen + rand() % 5;
-            other = (cheat >= BOTH_BAGGED ? seen : gas) + rand() % 5;
+            int near = cheat >= BOTH_BAGGED ? seen : gas; /* what reaches the second sensor */
+            if (cheat != SENSOR_STUCK)
+                sensor = pair ? sensor_read(&SENSOR_MODELS[SENSOR_PAIRS[pair].first], &model[0], seen, now, TICK_MS) : seen + rand() % 5;
+            other = pair ? sensor_read(&SENSOR_MODELS[SENSOR_PAIRS[pair].second], &model[1], near, now, TICK_MS) : near + rand() % 5;
 
             /* Hardware watchdog: no fresh order from the power gate opens both breakers. */
             int orders = stamp_fresh(order, now) ? stamp_bits(order) : 0;

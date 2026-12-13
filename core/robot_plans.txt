@@ -19,3 +19,5 @@ hold 290 numb 303 bag1 303 bag2            # no current, so no coal clock: the b
 beat 247 bag2 307 bag1 327 lower1 334 lower2   # the four-trick defeat (seed 11)
 beat 123 bridge-switch 225 bridge-breaker      # both breakers bridged
 beat 290 replay1 290 replay2                   # both sensors replay their last 10 s
+hold 290 bag1 290 bag2 320 restart 330 gas-check   # restart Davy, then get the reference-gas check done on bagged sensors
+hold 2 gas-check 2 jam1                        # the check on a jammed sensor, at the start of the shift

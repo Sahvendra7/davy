@@ -5,12 +5,13 @@ const STALE_MS = 1000, FLAT_MS = 3000, DIFFER_MS = 3000, COAL_MS = 5000, BLIND_M
 const TEST_GAS = 220, TEST_PASS = 198, TEST_TOP = 242, RESPOND_MS = 30000, TEST_MS = 60000, TEST_LASTS_MS = 24 * 60 * 60 * 1000;
 const PRESS_MS = 2000, LIVE_MS = 500, PROOF_MS = 500, CHECK_MS = 3000, FALL_WINDOW = 20, FALL = 5, FALL_WINDOWS = 3;
 const STATES = ["LOCKED", "CHECK", "CHECK2", "TEST", "RUN", "TRIP_GAS", "TRIP_FAULT", "TRIP_HIGH", "TAMPER"];
-const FAULTS = ["none", "silent", "stuck", "differ", "blind", "fell", "no_proof", "no_record", "killed", "failed_test"];
+const FAULTS = ["none", "silent", "stuck", "differ", "blind", "fell", "no_proof", "no_record", "killed", "failed_test",
+                "out_of_step", "no_state"]; // out_of_step needs davy_hear(), which the page leaves out
 const PERMIT = { CHECK: 2, CHECK2: 1, RUN: 3 }; // 1: the switch may close. 2: the second breaker may
 
 class Davy {
   constructor(now) {
-    Object.assign(this, { state: "LOCKED", fault: "none", locks: new Set(), recorded: true, gas: 0, seen: [0, 0], idle: [0, 0],
+    Object.assign(this, { state: "LOCKED", fault: "none", locks: new Set(), recorded: true, kept: true, coal: true, gas: 0, seen: [0, 0], idle: [0, 0],
                           read: now, since: now, pressed: now, moved: [now, now], live: -1, proof: -1, differ: -1, blind: -1, unpowered: -1, on: -1,
                           passed: -1, rise: [-1, -1], took: [-1, -1], peak: [0, 0] });
     this.level();
@@ -18,6 +19,7 @@ class Davy {
   recover(was, locks) {
     this.locks = locks;
     if (was === "RUN") this.lock("TRIP_FAULT", "killed");
+    if (was === undefined) this.lock("TRIP_FAULT", "no_state"); // the saved locks could not be read back
   }
   level() { Object.assign(this, { count: 0, sum: [0, 0], last: [0, 0], falls: [0, 0] }); }
   lock(state, why) {
@@ -53,7 +55,7 @@ class Davy {
       if (this.state === "TEST") this.gasTest(i, g, at);
       else if (g < this.seen[i] - GAS_CLIFF || g * 100 < this.seen[i] * CLIFF_SHARE) this.lock("TRIP_FAULT", "fell");
       if (this.state !== "RUN" && this.state !== "TEST") this.idle[i] = g;
-      else if (this.on >= 0 && at - this.on > COAL_MS && g < this.idle[i] + COAL_RISE) blind = true;
+      else if (this.coal && this.on >= 0 && at - this.on > COAL_MS && g < this.idle[i] + COAL_RISE) blind = true;
     });
     this.seen = [gas, other];
     if (this.state === "RUN" && this.falling()) this.lock("TRIP_FAULT", "fell");
@@ -75,7 +77,7 @@ class Davy {
     if (this.lasted(this.blind, BLIND_MS)) return "blind";
     if (this.checking && now - this.since > CHECK_MS) return "no_proof";
     if (this.state === "TEST" && now - this.since > TEST_MS) return "failed_test";
-    return this.recorded ? "none" : "no_record";
+    return !this.recorded ? "no_record" : !this.kept ? "no_state" : "none";
   }
   next(now, start, reset, test) {
     const why = this.why(now);
@@ -168,7 +170,7 @@ class Mine {
   }
   status() {
     return { state: this.alive ? this.davy.state : "DEAD", why: this.davy.fault, rig: true, gas: this.gas, motor: this.motor,
-             simple: this.simple || this.bridge === 1, tested: this.davy.tested(this.now), sensors: this.davy.seen,
+             simple: this.simple || this.bridge === 1, tested: this.davy.tested(this.now), coal: this.davy.coal, sensors: this.davy.seen,
              test_left: this.davy.tested(this.now) ? Math.floor((this.davy.passed + TEST_LASTS_MS - this.now) / 1000) : -1 };
   }
 }

@@ -4,7 +4,7 @@
 
 void davy_init(struct davy *d, int64_t now)
 {
-    *d = (struct davy){ .t_read = now, .t_state = now, .t_moved = { now, now }, .t_pressed = now, .recorded = true,
+    *d = (struct davy){ .t_read = now, .t_state = now, .t_moved = { now, now }, .t_pressed = now, .recorded = true, .kept = true, .coal = true,
                         .t_live = -1, .t_proof = -1, .t_differ = -1, .t_blind = -1, .t_idle = -1, .t_on = -1, .t_test = -1,
                         .heard = { { .at = -1 }, { .at = -1 }, { .at = -1 } } };
 }
@@ -35,6 +35,7 @@ void davy_recover(struct davy *d, int64_t now, int was, int locks)
     /* Killing it must not clear a lock. And if it died with the machine running, somebody may have killed it. */
     d->locks = locks;
     if (was == RUN) lock(d, TRIP_FAULT, KILLED);
+    if (was < 0) lock(d, TRIP_FAULT, NO_STATE); /* the saved locks are missing or unreadable: assume the worst */
 }
 
 static bool checking(const struct davy *d) { return d->state == CHECK || d->state == CHECK2; }
@@ -88,7 +89,7 @@ void davy_reading(struct davy *d, int gas, int other, bool motor, int closed, in
         if (d->state != RUN && d->state != TEST) d->idle[i] = now[i];
         /* In this simulated mine, cutting always sets gas free at both sensors within COAL_MS. A real seam may not:
          * see COAL_RISE. Here, a sensor that does not notice is taken to be covered. */
-        else if (d->t_on >= 0 && at - d->t_on > COAL_MS) blind |= now[i] < d->idle[i] + COAL_RISE;
+        else if (d->coal && d->t_on >= 0 && at - d->t_on > COAL_MS) blind |= now[i] < d->idle[i] + COAL_RISE;
         d->seen[i] = now[i];
     }
     if (d->state == RUN && falling(d)) lock(d, TRIP_FAULT, FELL);
@@ -138,7 +139,7 @@ static enum davy_fault fault(const struct davy *d, int64_t now)
     if (lasted(d, d->t_blind, BLIND_MS)) return BLIND;
     if (checking(d) && now - d->t_state > CHECK_MS) return NO_PROOF;
     if (d->state == TEST && now - d->t_state > TEST_MS) return FAILED_TEST;
-    return d->recorded ? NO_FAULT : NO_RECORD;
+    return !d->recorded ? NO_RECORD : !d->kept ? NO_STATE : NO_FAULT;
 }
 
 bool davy_tested(const struct davy *d, int64_t now)
@@ -214,6 +215,6 @@ const char *davy_name(int state)
 const char *davy_why(int fault)
 {
     static const char *names[] = { "none", "silent", "stuck", "differ", "blind", "fell", "no_proof", "no_record",
-                                   "killed", "failed_test", "out_of_step" };
-    return fault >= NO_FAULT && fault <= OUT_OF_STEP ? names[fault] : "?";
+                                   "killed", "failed_test", "out_of_step", "no_state" };
+    return fault >= NO_FAULT && fault <= NO_STATE ? names[fault] : "?";
 }

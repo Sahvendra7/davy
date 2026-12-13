@@ -7,7 +7,7 @@
 /* The crew may restart after TRIP_GAS. The three after it need an official's reset, worst last. */
 enum davy_state { LOCKED, CHECK, CHECK2, TEST, RUN, TRIP_GAS, TRIP_FAULT, TRIP_HIGH, TAMPER };
 enum davy_fault { NO_FAULT, SILENT, STUCK, DIFFER, BLIND, FELL, NO_PROOF, NO_RECORD, KILLED, FAILED_TEST,
-                  OUT_OF_STEP };
+                  OUT_OF_STEP, NO_STATE };
 
 /* What the interlock lets power through. Both open whenever it goes silent. */
 enum { PERMIT_SWITCH = 1, PERMIT_BREAKER = 2 };
@@ -49,6 +49,9 @@ struct davy {
     int who;                          /* ...and which program is to blame: 1, 2, 3 for the machine, or 0 for no one */
     int locks;                        /* bit n is set: state n has happened, and nobody has reset it since */
     bool recorded;                    /* is somebody writing all this down? */
+    bool kept;                        /* ...and are the locks saved, so that they outlast a reboot? */
+    bool coal;                        /* the experimental coal rule (COAL_RISE) is on. davy_init() turns it on: this
+                                       * simulated mine obeys it. A real mine must keep it off until measured there */
     int gas, seen[2], idle[2];        /* the worse reading, both readings, and both before the last start */
     int64_t t_read, t_state;          /* last reading, last new state */
     int64_t t_moved[2];               /* last time each sensor moved */
@@ -62,7 +65,7 @@ struct davy {
 };
 
 void davy_init(struct davy *d, int64_t now);
-void davy_recover(struct davy *d, int64_t now, int was, int locks); /* after a restart */
+void davy_recover(struct davy *d, int64_t now, int was, int locks); /* after a restart. was -1: nobody knows */
 void davy_reading(struct davy *d, int gas, int other, bool motor, int closed, int64_t at);
 /* News from one program: a sensor's gas, or the machine's motor (1) and closed breakers (2 and 4). Each is numbered. */
 void davy_hear(struct davy *d, int who, int value, int count, int64_t at);

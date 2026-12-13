@@ -57,13 +57,13 @@ static void readings(int c)
     int64_t now = now_ms();
     bool alive = shm_peek(INTERLOCK, &i, sizeof i) && now - i.at < STALE_MS;
     bool rig = shm_peek(RIG, &r, sizeof r) && now - r.at < STALE_MS;
-    char b[352];
+    char b[384];
     int n = snprintf(b, sizeof b,
-                     "{\"state\":\"%s\",\"why\":\"%s\",\"rig\":%s,\"gas\":%d,\"motor\":%s,\"simple\":%s,\"tested\":%s,\"who\":%d,\"guarded\":%s,\"test_left\":%d,\"sensors\":[%d,%d]}",
+                     "{\"state\":\"%s\",\"why\":\"%s\",\"rig\":%s,\"gas\":%d,\"motor\":%s,\"simple\":%s,\"tested\":%s,\"who\":%d,\"guarded\":%s,\"test_left\":%d,\"sensors\":[%d,%d],\"coal\":%s}",
                      alive ? davy_name(i.state) : "DEAD", davy_why(i.fault), rig ? "true" : "false", r.gas,
                      rig && r.motor ? "true" : "false", rig && r.simple ? "true" : "false",
                      alive && i.tested ? "true" : "false", i.who,
-                     !alive || i.guarded ? "true" : "false", alive ? i.test_left : -1, r.sensor, r.other);
+                     !alive || i.guarded ? "true" : "false", alive ? i.test_left : -1, r.sensor, r.other, alive && i.coal ? "true" : "false");
     reply(c, "200 OK", "application/json", b, (size_t)n);
 }
 

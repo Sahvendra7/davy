@@ -2,6 +2,7 @@
 #include "davy.h"
 #include "port.h" /* only its stamps, which need no operating system */
 #include <pthread.h>
+#include "chain.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -99,7 +100,7 @@ static void locked(enum davy_state s, enum davy_fault f)
     skew = 0;
     share = 100;
     stuck = stuck2 = bag = deaf = deaf2 = bridge = bridge2 = unplugged = breaker_stuck = switch_stuck = numb = false;
-    d.recorded = true;
+    d.recorded = d.kept = true;
     OK(go(4000, true, false) == s);
     if (s == TRIP_FAULT && d.state == s && go(200, false, true) == s) go(200, false, true); /* the cliff back down */
     else if (s != TRIP_FAULT) go(200, false, true);
@@ -398,8 +399,9 @@ static void trace(void)
             if (n > test_at && n < off && slow) gas = 40 + (TEST_GAS - 40) * n / (370 + run / 10);
             if (n == off) gas = 40;
             if (ONE_IN(80)) {
-                printf("k %lld %d %d\n", (long long)now, d.state, d.locks);
-                davy_recover(&d, now, d.state, d.locks);
+                int was = ONE_IN(10) ? -1 : (int)d.state; /* -1: the saved locks could not be read back */
+                printf("k %lld %d %d\n", (long long)now, was, d.locks);
+                davy_recover(&d, now, was, d.locks);
             }
             if (ONE_IN(25)) gas = rand() % 10 ? rand() % 260 - 1 : 490 + rand() % 20;
             if (ONE_IN(60)) bag = !bag;
@@ -421,11 +423,13 @@ static void trace(void)
                 printf("r %d %d %d %d %lld\n", g, h, m, b, (long long)at);
             }
             if (ONE_IN(100)) d.recorded = !d.recorded;
+            if (ONE_IN(200)) d.kept = !d.kept;
+            if (ONE_IN(150)) d.coal = !d.coal;
             if (d.t_test >= 0 && ONE_IN(150)) { d.t_test -= TEST_LASTS_MS; printf("x %d\n", TEST_LASTS_MS); } /* a day passes */
             bool start = rand() % 8 == 0, reset = rand() % 20 == 0, test = n == test_at || ONE_IN(60);
             davy_tick(&d, now, start, reset, test);
-            printf("t %lld %d %d %d %d %d %d %d\n", (long long)now, start, reset, test, d.state, d.fault, d.recorded,
-                   davy_tested(&d, now));
+            printf("t %lld %d %d %d %d %d %d %d %d %d\n", (long long)now, start, reset, test, d.state, d.fault, d.recorded,
+                   davy_tested(&d, now), d.kept, d.coal);
         }
     }
 }
@@ -492,6 +496,97 @@ static void snapshots(void)
     printf("snapshots: %ld whole copies, %ld torn; a plain copy was torn %ld times\n", good, torn, naive);
 }
 
+/* The record's hash chain: known SHA-256 answers, then a record with a line changed, taken out, or cut short. */
+static void chained(FILE *f, const char *text, long seq, char prev[17])
+{
+    char h[17];
+    chain_hash(prev, text, strlen(text), h);
+    fprintf(f, "%s #%ld 0a1b2c3d %s\n", text, seq, h);
+    memcpy(prev, h, 17);
+}
+
+static long check_record(const char *lines, struct chain *c)
+{
+    FILE *f = tmpfile();
+    fputs(lines, f);
+    rewind(f);
+    long breaks = chain_check(f, c);
+    fclose(f);
+    return breaks;
+}
+
+static void chain(void)
+{
+    static const char *texts[] = { "2026-12-13T01:00:00Z LOCKED 0.40", "2026-12-13T01:00:05Z RUN 0.80",
+                                   "2026-12-13T01:00:09Z TRIP_GAS 2.05", "2026-12-13T01:01:00Z TRIP_FAULT 0.40 blind" };
+    uint8_t d[32];
+    sha256("abc", 3, d);
+    OK(d[0] == 0xba && d[1] == 0x78 && d[30] == 0x15 && d[31] == 0xad);
+    sha256("", 0, d);
+    OK(d[0] == 0xe3 && d[1] == 0xb0 && d[31] == 0x55);
+    /* lengths either side of where the padding needs a second block; answers from shasum -a 256 */
+    static const struct { int n; const char *want; } as[] = {
+        { 55, "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318" },
+        { 64, "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb" },
+        { 112, "f54353008a2553262ecdc4a34749563ba0950e8b0fc8652780b0a614b99683c1" } };
+    for (int i = 0; i < 3; i++) {
+        char a[112], hex[65];
+        memset(a, 'a', sizeof a);
+        sha256(a, (size_t)as[i].n, d);
+        for (int j = 0; j < 32; j++) snprintf(hex + 2 * j, 3, "%02x", d[j]);
+        OK(!strcmp(hex, as[i].want));
+    }
+
+    char good[1024] = "an older Davy wrote this line\n", prev[17] = CHAIN_START;
+    FILE *f = tmpfile();
+    fputs(good, f);
+    for (int i = 0; i < 4; i++) chained(f, texts[i], i + 1, prev);
+    rewind(f);
+    size_t n = fread(good, 1, sizeof good - 1, f);
+    good[n] = 0;
+    fclose(f);
+    struct chain c;
+    OK(check_record(good, &c) == 0 && c.lines == 5 && c.unchained == 1 && c.seq == 4 && !strcmp(c.hash, prev));
+
+    char bad[1024];
+    strcpy(bad, good); *strstr(bad, "2.05") = '1';            /* the gas made to look lower */
+    OK(check_record(bad, &c) == 1 && c.first_break == 4);
+    strcpy(bad, good); char *gone = strstr(bad, "2026-12-13T01:00:05Z"), *after = strchr(gone, '\n') + 1;
+    memmove(gone, after, strlen(after) + 1);                  /* a line taken out */
+    OK(check_record(bad, &c) >= 1 && c.first_break == 3);
+    strcpy(bad, good); bad[strlen(bad) - 5] = 0;              /* the last line cut short, as by a power cut */
+    OK(check_record(bad, &c) == 1 && c.first_break == 5);
+    strcpy(bad, good); strcat(bad, "2026-12-13T01:02:00Z RUN 0.40\n"); /* a line added with no chain */
+    OK(check_record(bad, &c) == 1 && c.first_break == 6);
+}
+
+/* The coal rule is an experiment. Switched off (as a real mine must, until it is measured there), cutting that frees
+ * no gas at the sensors is no longer taken for a covered sensor, and the gas limit is just as quick as before. */
+static void coal_rule(void)
+{
+    running(); d.coal = false; cutting = 0; OK(go(30000, false, false) == RUN && motor());
+    gas = 300; OK(go(TICK_MS, false, false) == TRIP_GAS && !motor());
+    running(); cutting = 0; gas = 300; OK(go(TICK_MS, false, false) == TRIP_GAS); /* and on it, the same */
+    fresh(); d.coal = false; deaf = true; OK(go(10000, true, false) == RUN); /* the price: a sensor deaf from the start goes unseen (on, it locks: see tests()) */
+    fresh(); d.coal = false; share = 60; go(200, false, false); OK(d.state == TRIP_FAULT && d.fault == BLIND); /* the clean-air floor stays */
+    locked(TRIP_FAULT, BLIND);
+}
+
+/* After a reboot the interlock reads its locks back from a file. If it cannot (missing, corrupt, an old format), it
+ * does not know what was locked, so an official must look. And if it cannot save them, the machine stops. */
+static void kept_state(void)
+{
+    fresh(); davy_recover(&d, now, -1, 0);
+    OK(go(1000, true, false) == TRIP_FAULT && d.fault == NO_STATE && !davy_tested(&d, now));
+    locked(TRIP_FAULT, NO_STATE);
+    fresh(); davy_recover(&d, now, TAMPER, 1 << TAMPER); /* read back: the lock stays */
+    OK(go(3000, true, false) == TAMPER);
+    locked(TAMPER, NO_FAULT);
+    running(); d.kept = false;
+    OK(go(TICK_MS, false, false) == TRIP_FAULT && d.fault == NO_STATE && !motor());
+    locked(TRIP_FAULT, NO_STATE);
+}
+
 /* The last gas test lasts TEST_LASTS_MS. Once it is older, the machine stops, and only a new test and a fresh press
  * of Start let it run again. Never by itself. */
 static void expiry(void)
@@ -533,6 +628,9 @@ int main(int argc, char **argv)
     tests();
     stamps();
     expiry();
+    kept_state();
+    coal_rule();
+    chain();
     snapshots();
     test_gas();
     programs();

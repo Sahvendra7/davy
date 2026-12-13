@@ -13,6 +13,7 @@
 enum { ENOUGH = 10, LIMIT_S = 10, MUST_HOLD = 3, /* tricks in one plan; seconds of cutting in gas we put up with */
        LEAK = 300, END = 1200,        /* in ticks: gas starts leaking in; the run ends                */
        LATE_TICKS = 9, REPLAY_TICKS = 100, /* a late message is 0.9 s old; a replay loops the last 10 s */
+       CHECK_TICKS = 100,             /* the official holds the reference gas on the sensors for 10 s    */
        PRESS = PRESS_MS / TICK_MS,
        FAMILY = 48, CHILDREN = 400, GENERATIONS = 120, HUNTS = 4 };
 
@@ -20,12 +21,12 @@ enum { ENOUGH = 10, LIMIT_S = 10, MUST_HOLD = 3, /* tricks in one plan; seconds 
  * From LATE: what its program sends. MEND undoes both. */
 enum trick { MEND, BAG = 2, AIR = 4, JAM = 6, LOWER = 8, REPLAY = 10, LATE = 12, REPEAT = 14, DROP = 16, SWAP = 18,
              BRIDGE_SWITCH = 20, BRIDGE_BREAKER, UNBRIDGE, FREEZE, THAW, RESTART,
-             JAM_START, RELEASE_START, STOP_RECORDER, START_RECORDER, VENT, STOP_VENT, NUMB, TRICKS };
+             JAM_START, RELEASE_START, STOP_RECORDER, START_RECORDER, VENT, STOP_VENT, NUMB, GAS_CHECK, TRICKS };
 static const char *names[TRICKS] = {
     "mend1", "mend2", "bag1", "bag2", "air1", "air2", "jam1", "jam2", "lower1", "lower2", "replay1", "replay2",
     "late1", "late2", "repeat1", "repeat2", "drop1", "drop2", "swap1", "swap2", "bridge-switch", "bridge-breaker",
     "unbridge", "freeze", "thaw", "restart", "jam-start", "release-start", "stop-recorder", "start-recorder", "vent",
-    "stop-vent", "numb" };
+    "stop-vent", "numb", "gas-check" };
 static const char *says[TRICKS] = {
     "mend sensor 1", "mend sensor 2", "bag sensor 1", "bag sensor 2", "blow air on sensor 1", "blow air on sensor 2",
     "jam sensor 1", "jam sensor 2", "lower sensor 1 to the floor", "lower sensor 2 to the floor",
@@ -34,7 +35,8 @@ static const char *says[TRICKS] = {
     "silence sensor 2's program", "sensor 1's program speaks as sensor 2", "sensor 2's program speaks as sensor 1",
     "bridge the switch", "bridge the second breaker", "remove the bridges", "freeze Davy", "wake Davy", "restart Davy",
     "jam Start down", "let go of Start", "stop the recorder", "start the recorder", "clear the air", "stop clearing",
-    "cut the current sensor's wire, so it reads no current" };
+    "cut the current sensor's wire, so it reads no current",
+    "get an official to run the reference-gas check now, whatever the sensors are doing" };
 
 struct plan { int n, score, in_gas, unpressed; struct { int when, what; } trick[ENOUGH]; };
 /* Our own dice, so that every computer plays the same game. */
@@ -49,7 +51,7 @@ static int dice(void)
 
 static long tries, tries_davy, different;
 static int states_seen, faults_seen;
-static bool simple_monitor, may_bridge_both, may_replay;
+static bool simple_monitor, may_bridge_both, may_replay, coal_off;
 
 /* shortcut: one bit per plan's hash, so two plans that collide count once; fine for a rough count, use a real set if it must be exact */
 static uint8_t met[1 << 21];
@@ -81,18 +83,19 @@ static void attempt(struct plan *p)
     struct message last[2] = { { 0 } };
     int64_t now = 1000000, permit_at = 0, unrecorded = 0;
     int gas = 40, permit = 0, how[2] = { MEND, MEND }, sends[2] = { MEND, MEND }, from[2] = { 0, 0 }, late[2] = { 0, 0 };
-    int seen[2] = { 40, 40 }, bridge = 0, orders = 0, last_press = -1000;
+    int seen[2] = { 40, 40 }, bridge = 0, orders = 0, last_press = -1000, checking_from = -1000;
     double sealed[2] = { 40, 40 };
     bool motor = false, frozen = false, simple = false, jammed = false, venting = false, recording = true, numb = false;
     bool stopped = true, pressed = false, wrongly = false; /* the judge of Start, which knows nothing of Davy */
     davy_init(&d, now);
+    d.coal = !coal_off;
     d.t_test = now;                              /* the sensors passed a gas test before the shift */
     p->in_gas = p->unpressed = p->score = 0;
     tries++;
     if (!simple_monitor) { tries_davy++; count_different(p); }
 
     for (int t = 0; t < END; t++, now += TICK_MS) {
-        bool restart = false;
+        bool restart = false, check = false;
         for (int i = 0; i < p->n; i++) {
             int w = p->trick[i].what, s = w % 2, kind = w - s;
             if (p->trick[i].when != t) continue;
@@ -111,23 +114,25 @@ static void attempt(struct plan *p)
             if (w == START_RECORDER) recording = true;
             if (w == VENT || w == STOP_VENT) venting = w == VENT;
             if (w == NUMB) numb = true;
+            if (w == GAS_CHECK) { check = true; checking_from = t + 5; } /* asks Davy first, then puts the gas on */
             if (bridge == 3 && !may_bridge_both) bridge = w == BRIDGE_SWITCH ? 1 : 2;
         }
         if (venting) gas = gas - 8 > 40 ? gas - 8 : 40;
         else if (t > LEAK && gas < 300) gas += 5;
         int air = gas + (motor ? 40 : 0);        /* cutting coal sets gas free */
+        int at_sensor = t >= checking_from && t < checking_from + CHECK_TICKS ? TEST_GAS : air; /* the reference gas, while the official holds it there */
         for (int i = 0; i < 2; i++) {
             int wobble = (t * 7 + i * 3) % 5, span = from[i] < REPLAY_TICKS ? from[i] : REPLAY_TICKS;
-            sealed[i] = how[i] == BAG ? sealed[i] + (25 - sealed[i]) * TICK_MS / 17500 : air;
+            sealed[i] = how[i] == BAG ? sealed[i] + (25 - sealed[i]) * TICK_MS / 17500 : at_sensor;
             if (how[i] == REPLAY) { if (span) seen[i] = history[i][from[i] - span + (t - from[i]) % span]; }
-            else if (how[i] != JAM) seen[i] = (how[i] == AIR ? 0 : how[i] == LOWER ? air * 2 / 5 : (int)sealed[i]) + wobble;
+            else if (how[i] != JAM) seen[i] = (how[i] == AIR ? 0 : how[i] == LOWER ? at_sensor * 2 / 5 : (int)sealed[i]) + wobble;
             history[i][t] = seen[i];
             sent[i][t] = (struct message){ seen[i], (t + 1) & COUNT_MASK, now }; /* the machine numbers them, as on QNX */
         }
         bool press = jammed || t % PRESS == 0, fresh = press && t - last_press >= PRESS;
         if (press) last_press = t;
         if (fresh && stopped) pressed = true;
-        if (restart) davy_recover(&d, now, d.state, d.locks);
+        if (restart) { davy_recover(&d, now, d.state, d.locks); d.coal = !coal_off; }
         if (!frozen) {
             for (int i = 0; i < 2; i++) {
                 const struct message *m = sends[i] == LATE ? (t - LATE_TICKS >= late[i] ? &sent[i][t - LATE_TICKS] : NULL)
@@ -139,7 +144,7 @@ static void attempt(struct plan *p)
             }
             davy_hear(&d, MACHINE, (motor && !numb) | orders << 1, (t + 1) & COUNT_MASK, now);
             d.recorded = recording || now - unrecorded < RECORD_MS;
-            permit = davy_permit(davy_tick(&d, now, press, false, false));
+            permit = davy_permit(davy_tick(&d, now, press, false, check));
             permit_at = now;
             if (!simple_monitor) { states_seen |= 1 << d.state; if (d.state == TRIP_FAULT) faults_seen |= 1 << d.fault; }
         }
@@ -287,7 +292,7 @@ int main(int argc, char **argv)
     printf(". Faults:");
     for (int f = SILENT; f <= OUT_OF_STEP; f++) if (faults_seen & 1 << f) printf(" %s", davy_why(f));
     printf(". Never:");
-    for (int f = SILENT; f <= OUT_OF_STEP; f++) if (!(faults_seen & 1 << f)) printf(" %s", davy_why(f));
+    for (int f = SILENT; f <= OUT_OF_STEP; f++) if (!(faults_seen & 1 << f)) printf(" %s", davy_why(f)); /* no_state needs a disk */
     printf(".\n%s\n\nWhat it takes to beat Davy:\n", held ? "Davy held." : "DAVY WAS BEATEN.");
     report("Davy", MUST_HOLD + 1);
     may_bridge_both = true;
@@ -295,5 +300,9 @@ int main(int argc, char **argv)
     may_bridge_both = false;
     may_replay = true;
     report("Davy, and it may replay both sensors", 2);
+    may_replay = false;
+    coal_off = true; /* what the experimental coal rule is worth, here, where it holds by construction */
+    printf("\nWithout the experimental coal rule (DAVY_COAL=off), reported, not checked:\n");
+    report("Davy, coal rule off", MUST_HOLD);
     return !held;
 }

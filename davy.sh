@@ -5,10 +5,12 @@
 # so that not even a root program of another type can signal it or write to its memory.
 cd "$(dirname "$0")" || exit 1
 QNX=; [ "$(uname -s)" = QNX ] && QNX=1
-BIN=build/host; [ $QNX ] && BIN=build/qnx
+BIN=build/host${RELEASE:+-release}; [ $QNX ] && BIN=build/qnx${RELEASE:+-release} # RELEASE=1: no demonstration mode
 [ -x $BIN/davy-ctl ] || { echo "Build Davy first: make"; exit 1; }
 PORT=${PORT:-8077}
 RECORD=$PWD/build/record/record.txt
+[ "$1" = cheat ] && RECORD=$PWD/build/record/check-record.txt && rm -f "$RECORD" # each check run keeps its own
+STATE=$PWD/build/state/interlock.state # the locks, kept so that they outlast a reboot
 FAILS=0
 # Their own users, so that they can neither freeze Davy's programs nor change what those publish.
 PANEL=803:803 OFFICIAL=804:804
@@ -41,8 +43,9 @@ up() {
         down; echo $$ > $old
     fi
     mkdir -p "${RECORD%/*}"; [ $QNX ] && [ "$POLICY" ] && chown -R 802:802 "${RECORD%/*}"
+    mkdir -p "${STATE%/*}"; chmod 700 "${STATE%/*}"; [ $QNX ] && [ "$POLICY" ] && chown -R 800:800 "${STATE%/*}"
     launch record $RECORD_T 10 "$RECORD"
-    launch power power_t 35; launch sensor1 sensor1_t 25; launch sensor2 sensor2_t 25; launch rig rig_t 20; launch interlock interlock_t 30
+    launch power power_t 35; launch sensor1 sensor1_t 25; launch sensor2 sensor2_t 25; launch rig rig_t 20; launch interlock interlock_t 30 "$STATE"
     launch view view_t 10 web "$PORT" "$RECORD"
     sleep 1
 }
@@ -56,6 +59,11 @@ trap 'down; exit 1' INT TERM
 trap down EXIT
 
 say() { echo; echo "== $*"; }
+reboot() { # what a reboot does to the interlock: the program and its shared memory go, the file stays
+    sig interlock KILL; rm -f /dev/shmem/$INTERLOCK_SHM "${DAVY_DIR:-/nonexistent}/$INTERLOCK_SHM.shm"
+    sleep 1; launch interlock interlock_t 30 "$STATE"; sleep 3
+}
+INTERLOCK_SHM=davy-interlock
 until_is() { # what must appear in the status within 12 seconds
     i=0
     while [ $i -lt 12 ]; do
@@ -87,6 +95,10 @@ ready() { # put the machine back to normal and running
 
 cheats() {
     lines=$(cat "$RECORD" 2>/dev/null | wc -l)
+    say "Saved locks"
+    check "a fresh install has no saved locks, so it starts locked until an official looks" state=TRIP_FAULT why=no_state motor=0
+    official reset; sleep 1
+
     say "Normal running"
     sleep 1; check "nothing runs until someone presses start" state=LOCKED motor=0
     # Without a policy, Davy cannot tell who sent what. It must say so, not carry on quietly.
@@ -101,7 +113,14 @@ cheats() {
         DAVY_UNGUARDED=1; export DAVY_UNGUARDED
         for n in interlock power rig; do sig $n KILL; done
         launch power power_t 35; launch rig rig_t 20
-        sleep 2; launch interlock interlock_t 30; sleep 2 # once the sensors have found the new machine
+        sleep 2; launch interlock interlock_t 30 "$STATE"; sleep 2 # once the sensors have found the new machine
+        if [ "$RELEASE" ]; then # a release build has no demonstration mode: the variable changes nothing
+            tested; ctl start; sleep 3; check "a release build ignores DAVY_UNGUARDED: Davy will not start the machine" state=LOCKED motor=0 guarded=0
+            DAVY_UNGUARDED=1 $BIN/davy-cheat permit & cheat=$!; sleep 2; check "nor will the power gate take a permit from nobody" motor=0; wait $cheat
+            echo; echo "A release build cannot run the machine without the policy, so the other checks need POLICY=1."
+            if [ $FAILS = 0 ]; then echo "All checks passed."; else echo "$FAILS checks failed."; fi
+            return
+        fi
         echo "   (the rest runs with DAVY_UNGUARDED=1, as a demonstration without a policy would)"
     fi
     ctl start; sleep 3; check "nor until an official has tested the sensors with gas" state=LOCKED motor=0 tested=0
@@ -124,12 +143,12 @@ cheats() {
     ready; ctl gas 600; until_is state=TRIP_HIGH
     ctl gas 40; until_is air=40; ctl start; sleep 3
     check "a low reading afterwards does not let it restart" state=TRIP_HIGH motor=0
-    sig interlock KILL; sleep 2; launch interlock interlock_t 30; sleep 2; ctl start; sleep 3
+    sig interlock KILL; sleep 2; launch interlock interlock_t 30 "$STATE"; sleep 2; ctl start; sleep 3
     check "nor does restarting the safety program" state=TRIP_HIGH motor=0
     ready; check "a reset does" state=RUN motor=1
 
     say "Worn-out sensors: both move, both agree, and both read a third too low"
-    ready; sig interlock KILL; sleep 2; ctl sensor 6; launch interlock interlock_t 30; sleep 2
+    ready; sig interlock KILL; sleep 2; ctl sensor 6; launch interlock interlock_t 30 "$STATE"; sleep 2
     official reset; ctl start; sleep 3
     check "Davy has restarted, so it wants a gas test first" state=LOCKED motor=0 tested=0
     test_gas; sleep 50; until_is state=TRIP_FAULT
@@ -158,7 +177,7 @@ cheats() {
     check "pressing start finds the bridge" state=TAMPER motor=0
     sig interlock KILL; sleep 2
     check "killing the safety program as well does not help" state=DEAD motor=0
-    launch interlock interlock_t 30; sleep 2
+    launch interlock interlock_t 30 "$STATE"; sleep 2
     ctl start; until_is state=TAMPER; sleep 1
     check "restarting it does not help either" state=TAMPER motor=0
 
@@ -189,7 +208,7 @@ cheats() {
     wait $cheat
 
     say "Cheat 5: restart and hope"
-    launch interlock interlock_t 30; sleep 2; ctl start; sleep 2
+    launch interlock interlock_t 30 "$STATE"; sleep 2; ctl start; sleep 2
     check "somebody killed it, so only an official can start the machine" state=TRIP_FAULT why=killed motor=0
 
     say "Cheat 6: blow clean air on the sensor"
@@ -289,6 +308,22 @@ cheats() {
         check "and the machine never noticed" state=RUN why=none motor=1
     fi
 
+    say "A reboot: the locks are kept on disk"
+    ready; ctl sensor 3; until_is state=TRIP_FAULT; ctl sensor 0; reboot
+    check "a lock outlasts a reboot" state=TRIP_FAULT why=stuck motor=0
+    ready; reboot
+    check "power lost while it ran: it may have been killed, so an official must look" state=TRIP_FAULT why=killed motor=0
+    official reset; sleep 1; echo "not a state file" > "$STATE"; reboot
+    check "a damaged file is not believed" state=TRIP_FAULT why=no_state motor=0
+    official reset; sleep 1; rm -f "$STATE"; reboot
+    check "nor a missing one" state=TRIP_FAULT why=no_state motor=0
+    official reset; sleep 1; ctl start; sleep 3
+    check "and after a reboot the reference-gas check must be done again" state=LOCKED motor=0 tested=0
+    if [ "$POLICY" ]; then
+        got "the crew cannot change the saved locks" "$(on -T panel_t -u $PANEL sh -c "(true >> $STATE) 2>/dev/null || echo refused")" refused
+        got "nor delete them" "$(on -T panel_t -u $PANEL sh -c "rm -f $STATE 2>/dev/null; [ -f $STATE ] || echo deleted")" ""
+    fi
+
     say "The record"
     tail -n +$((lines + 1)) "$RECORD" > "$RECORD.new"
     for what in "TEST" "LOCKED .* passed: official" "TRIP_FAULT .* failed_test: official" RUN TRIP_GAS TRIP_HIGH TRIP_FAULT TAMPER DEAD; do
@@ -307,10 +342,22 @@ cheats() {
     got "a restarted recorder keeps every earlier line" "$(head -n $n "$RECORD" | cksum)" "$(cksum < "$RECORD.before")"
     got "and writes new ones" $(( $(wc -l < "$RECORD") > n )) 1
     rm -f "$RECORD.before"
+    got "every line is chained to the one before: the chain is whole" "$($BIN/davy-record --check "$RECORD" >/dev/null && echo whole)" whole
+    last=$(($(wc -l < "$RECORD") - 1))
+    sed "${last}s/ [0-9]*\.[0-9][0-9]/ 9.99/" "$RECORD" > "$RECORD.copy"
+    got "a line changed afterwards shows" "$($BIN/davy-record --check "$RECORD.copy" >/dev/null || echo broken)" broken
+    sed "${last}d" "$RECORD" > "$RECORD.copy"
+    got "so does a line taken out" "$($BIN/davy-record --check "$RECORD.copy" >/dev/null || echo broken)" broken
+    $BIN/davy-record "$RECORD.copy" 2>/dev/null & copy=$!; sleep 2; kill $copy; wait $copy 2>/dev/null
+    got "and a recorder started on it writes that down" "$(grep -c ' BROKEN .* chain: ' "$RECORD.copy")" 1
+    rm -f "$RECORD.copy"
 
     echo; if [ $FAILS = 0 ]; then echo "All checks passed."; else echo "$FAILS checks failed."; fi
 }
 
+[ "$1" = cheat ] && rm -f "$STATE" # each check run starts as a fresh install
+# Simulated sensors other than the ideal ones break the experimental coal rule (see build/coal), so it goes off with them.
+if [ "${DAVY_SENSORS:-ideal}" != ideal ] && [ -z "$DAVY_COAL" ]; then DAVY_COAL=off; export DAVY_COAL; fi
 # A Mac has no security policy at all, so the demonstration there always says it runs without one.
 if [ ! $QNX ] && [ "$1" != cheat ]; then DAVY_UNGUARDED=1; export DAVY_UNGUARDED; fi
 up

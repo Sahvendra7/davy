@@ -114,12 +114,15 @@
   </div>
   <small id="note"></small>
   <details><summary>What is simulated, and what Davy assumes</summary><ul>
+    <li>Davy's protection comes in three layers. A: 2% gas at either sensor cuts the power at once. B: checks on the sensors themselves (silent, stuck, disagreeing, falling too fast, cleaner than this mine's air). C: the experimental coal rule below. B and C can only stop the machine sooner; neither can delay A.</li>
     <li>Gas: the air drifts towards a set level, by 0.05% a tenth of a second up and 0.08% down. Cutting adds up to 0.40%, at both sensors, within a second.</li>
     <li>Sensors: each adds 0 to 0.04% of random flicker. A bag makes a reading sink towards 0.25% over about 17 seconds. Clean air reads 0. A lowered sensor reads 2/5 of the gas, a worn one 2/3.</li>
     <li>The reference-gas check puts simulated 2.2% gas on the simulated sensors. It tests Davy's logic and timing, not a real sensor's calibration.</li>
     <li>Experimental: "cutting must raise every reading by 0.25% within 5 seconds" holds in this simulated mine only. In real mines gas from cutting can take minutes to reach a fixed sensor, or never reach one upwind.</li>
     <li>The 2% trip follows the US rule for machine-mounted monitors (30 CFR 75.342). Other countries set other limits. Davy claims no compliance.</li>
+    <li>With other simulated sensors (davy.sh with DAVY_SENSORS=lagged, stepped, drifting or diverse) the coal rule locks honest shifts, so it is switched off; and sensors that show whole 0.1% steps trip the stuck check. build/coal measures this.</li>
     <li>No accuracy is claimed for any real sensor: none has been measured.</li>
+    <li>Not protected: both breakers wired around, both sensors replayed, anybody with root on the computer that runs Davy, and the record or saved locks deleted on that computer. A hash chain shows a changed record; only a copy kept elsewhere shows one cut short.</li>
   </ul></details>
 </footer>
 
@@ -150,11 +153,13 @@ const FAULT = {
   no_proof: ["A breaker did not open when tested, or the machine had power but showed no current. An official must look.", "breaker or current test failed"],
   no_record: ["Nobody is keeping the record. No record, no power.", "no record being kept"],
   killed: ["Someone killed the safety program while the machine was running. An official must look.", "safety program was killed"],
+  no_state: ["After a restart it could not read back which locks were set, or cannot save them. An official must look.", "saved locks missing or unreadable"],
   failed_test: ["A sensor read too little of the reference gas, or too much, or too late. It is worn out or blocked, or the gas is wrong. An official must look.", "failed the reference-gas check"],
 };
 const TOLD = {
   TEST: "Reference-gas check began", RUN: "Machine started", TRIP_GAS: "Power cut: 2% methane", TRIP_HIGH: "Locked: 5% methane",
   TAMPER: "Locked: breaker wired around",
+  BROKEN: "The record was changed, or cut short, while nobody was writing it",
   DEAD: "The safety program went silent",
 };
 
@@ -184,7 +189,7 @@ function show(s) {
   const pct = (s.gas / 100).toFixed(1) + "%", gassy = s.gas >= GAS_TRIP;
   const left = s.test_left >= 0 ? `valid for ${Math.floor(s.test_left / 3600)} h ${Math.floor(s.test_left / 60) % 60} min` : "not valid";
   $("readings").textContent = s.rig && s.sensors ? `Simulated sensors: ${s.sensors.map((g) => (g / 100).toFixed(2) + "%").join(" and ")}. ` +
-    `Reference-gas check ${left}.` : "";
+    `Reference-gas check ${left}. Experimental coal rule ${s.coal === false ? "off" : "on (simulated mine only)"}.` : "";
   $("gas").textContent = pct;
   $("cap").style.transform = `scaleY(${Math.min(s.gas / 300, 1).toFixed(2)})`;
   if (!s.rig) {
