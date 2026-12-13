@@ -42,10 +42,12 @@ fi
     echo; echo '```'; cat "$out/target.txt"; echo '```'
     echo; echo "| Run | Passed | Failed | Exit |"; echo "|---|---:|---:|---:|"
     for f in "$out"/*.txt; do
-        n=$(basename "$f" .txt); [ "$n" = target ] && continue
+        n=$(basename "$f" .txt); [ "$n" = target ] || [ "$n" = unit ] && continue
         echo "| $n | $(grep -c '^PASS' "$f") | $(grep -c '^FAIL' "$f") | $(sed -n 's/^exit //p' "$f" | tail -1) |"
     done
-    echo; echo "Unit tests: $(grep -h '^core:' "$out/unit.txt" | head -1). $(grep -h '^parity:' "$out/unit.txt")"
+    echo; echo "Unit tests (exit $(sed -n 's/^exit //p' "$out/unit.txt" | tail -1)):"; echo
+    grep -h -e '^core:' -e '^parity:' -e '^Davy held' -e 'attempts against Davy' "$out/unit.txt" | sed 's/^/- /'
+    [ "$where" = mac ] || echo "- (on QNX: the core tests only; the robot and parity run on the Mac)"
     echo; echo "Reaction time, gas over 2% to both breakers open, in milliseconds:"; echo
     grep -h '^TIMING' "$out"/checks*.txt | sed 's/^TIMING: /- /'
     [ "$where" = qnx ] && echo && echo "QNX runs in QEMU (TCG, 2 processors): guest time, not hardware timing."
