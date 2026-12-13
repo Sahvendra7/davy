@@ -1,0 +1,5 @@
+seeds 50. Gate (up to 3 tricks, 10 s) beaten: 0. Worst 3-trick plan: 9.9 s
+4 tricks over 10 s: 38/50. Found, 60 s or more of cutting: 4-trick defeat 3/50, bridge both 50/50, replay both 50/50
+Two tricks reaching 8 s or more: 50/50
+Coal rule off, up to 3 tricks, 60 s or more of cutting: 50/50
+exit 0

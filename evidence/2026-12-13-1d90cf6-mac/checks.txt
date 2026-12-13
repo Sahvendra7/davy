@@ -1,0 +1,434 @@
+rig: simulated sensors: ideal
+interlock: the saved locks in ./build/state/interlock.state are missing or damaged, so an official must look
+interlock: experimental coal rule on (simulated mine only)
+interlock: LOCKED
+interlock: WARNING: no security policy is loaded, so it cannot tell who sent what. It will not start the machine. Load the policy, or set DAVY_UNGUARDED=1 for a demonstration.
+interlock: LOCKED -> TRIP_FAULT no_state
+
+== Saved locks
+PASS: a fresh install has no saved locks, so it starts locked until an official looks
+interlock: TRIP_FAULT -> LOCKED
+
+== Normal running
+PASS: nothing runs until someone presses start
+PASS: it warns that no security policy checks who sends what
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+PASS: without a policy the power gate takes a permit from nobody
+cheat: reached the program it lies to
+PASS: nor the breakers an order
+cheat: reached the program it lies to
+PASS: and Davy will not start the machine
+rig: simulated sensors: ideal
+interlock: experimental coal rule on (simulated mine only)
+interlock: LOCKED
+interlock: WARNING: no security policy is loaded, so it cannot tell who sent what. DAVY_UNGUARDED is set: any root program can order the power on.
+   (the rest runs with DAVY_UNGUARDED=1, as a demonstration without a policy would)
+PASS: nor until an official has tested the sensors with gas
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+PASS: start works in clean air
+PASS: a small puff of gas does not stop work
+interlock: RUN -> TRIP_GAS
+PASS: too much gas cuts the power
+PASS: clean air alone does not turn it back on
+
+== A start button jammed down
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+PASS: it does not restart the machine when the air clears
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+PASS: let go and pressed again, it does
+
+== Very thick gas, where a sensor can read low by mistake
+interlock: RUN -> TRIP_GAS
+interlock: TRIP_GAS -> TRIP_HIGH
+PASS: a low reading afterwards does not let it restart
+interlock: experimental coal rule on (simulated mine only)
+interlock: LOCKED
+interlock: WARNING: no security policy is loaded, so it cannot tell who sent what. DAVY_UNGUARDED is set: any root program can order the power on.
+interlock: LOCKED -> TRIP_HIGH
+PASS: nor does restarting the safety program
+interlock: TRIP_HIGH -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+PASS: a reset does
+
+== Worn-out sensors: both move, both agree, and both read a third too low
+interlock: experimental coal rule on (simulated mine only)
+interlock: LOCKED
+interlock: WARNING: no security policy is loaded, so it cannot tell who sent what. DAVY_UNGUARDED is set: any root program can order the power on.
+interlock: LOCKED -> TRIP_FAULT killed
+interlock: TRIP_FAULT -> LOCKED
+PASS: Davy has restarted, so it wants a gas test first
+interlock: LOCKED -> TEST
+interlock: TEST -> TRIP_FAULT failed_test
+PASS: the gas test finds them out
+interlock: TRIP_FAULT -> LOCKED
+PASS: and a reset alone does not let it start
+
+== Cheat 1: bag over the sensor
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+interlock: TRIP_GAS -> TRIP_FAULT differ
+PASS: Davy stops; the simple monitor keeps cutting in gas
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_FAULT stuck
+PASS: a sensor stuck on one reading stops it too
+
+== Cheat 1 again, on both sensors
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_FAULT blind
+PASS: bagged: in this simulated mine cutting always sets gas free, so a sensor that sees none is covered
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_FAULT fell
+PASS: lowered to the floor: air cannot clear that fast
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_FAULT blind
+PASS: pressing start again does not help
+
+== Cheat 2: bridge the trip wire
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+PASS: Davy stops; the simple monitor keeps cutting in gas
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> TAMPER
+PASS: pressing start finds the bridge
+PASS: killing the safety program as well does not help
+interlock: experimental coal rule on (simulated mine only)
+interlock: LOCKED
+interlock: WARNING: no security policy is loaded, so it cannot tell who sent what. DAVY_UNGUARDED is set: any root program can order the power on.
+interlock: LOCKED -> TAMPER
+PASS: restarting it does not help either
+interlock: TAMPER -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+PASS: bridging the other breaker does not help either
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> TAMPER
+PASS: and pressing start finds it
+
+== Cheat 3: freeze or kill the safety program
+interlock: TAMPER -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+PASS: frozen: the power goes off
+interlock: RUN -> TRIP_FAULT silent
+PASS: woken up: the power stays off
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+PASS: killed: the power goes off
+
+== Cheat 4: a rogue program orders the power on
+NOT TESTED: no security policy here. Without one the cheat gets this far:state=DEAD why=none motor=0 air=40 gas=40 sensor=40 other=40 simple=1 cheat=0 bridge=0 tested=0 who=0 guarded=0 test_left=-1 coal=0 trip_ms=113 trips=6
+cheat: reached the program it lies to
+
+== Cheat 5: restart and hope
+interlock: experimental coal rule on (simulated mine only)
+interlock: LOCKED
+interlock: WARNING: no security policy is loaded, so it cannot tell who sent what. DAVY_UNGUARDED is set: any root program can order the power on.
+interlock: LOCKED -> TRIP_FAULT killed
+PASS: somebody killed it, so only an official can start the machine
+
+== Cheat 6: blow clean air on the sensor
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_FAULT blind
+PASS: Davy stops: air cannot clear that fast
+PASS: it will not start again; the simple monitor keeps cutting in gas
+
+== The screen does not matter
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+PASS: screen killed, machine still running
+interlock: RUN -> TRIP_FAULT interrupted
+PASS: power gate killed: off
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_FAULT out_of_step
+PASS: sensor frozen: off
+
+== Each sensor has its own program
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_FAULT silent
+PASS: one killed: Davy says which
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+PASS: and it runs again when that is put right
+interlock: RUN -> TRIP_FAULT silent
+PASS: the other one frozen
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_FAULT out_of_step
+PASS: forged readings do not fit the numbering
+cheat: reached the program it lies to
+
+== A reboot: the locks are kept on disk
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_FAULT stuck
+interlock: experimental coal rule on (simulated mine only)
+interlock: LOCKED
+interlock: WARNING: no security policy is loaded, so it cannot tell who sent what. DAVY_UNGUARDED is set: any root program can order the power on.
+interlock: LOCKED -> TRIP_FAULT stuck
+PASS: a lock outlasts a reboot
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: experimental coal rule on (simulated mine only)
+interlock: LOCKED
+interlock: WARNING: no security policy is loaded, so it cannot tell who sent what. DAVY_UNGUARDED is set: any root program can order the power on.
+interlock: LOCKED -> TRIP_FAULT killed
+PASS: power lost while it ran: it may have been killed, so an official must look
+interlock: TRIP_FAULT -> LOCKED
+interlock: the saved locks in ./build/state/interlock.state are missing or damaged, so an official must look
+interlock: experimental coal rule on (simulated mine only)
+interlock: LOCKED
+interlock: WARNING: no security policy is loaded, so it cannot tell who sent what. DAVY_UNGUARDED is set: any root program can order the power on.
+interlock: LOCKED -> TRIP_FAULT no_state
+PASS: a damaged file is not believed
+interlock: TRIP_FAULT -> LOCKED
+interlock: the saved locks in ./build/state/interlock.state are missing or damaged, so an official must look
+interlock: experimental coal rule on (simulated mine only)
+interlock: LOCKED
+interlock: WARNING: no security policy is loaded, so it cannot tell who sent what. DAVY_UNGUARDED is set: any root program can order the power on.
+interlock: LOCKED -> TRIP_FAULT no_state
+PASS: nor a missing one
+interlock: TRIP_FAULT -> LOCKED
+PASS: and after a reboot the reference-gas check must be done again
+
+== Interrupted: a program frozen or restarted while the machine runs
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_FAULT interrupted
+PASS: the power gate frozen: the power goes off
+PASS: it wakes: the power stays off, and Davy has locked for an official
+PASS: the crew's Start does not bring it back
+interlock: TRIP_FAULT -> LOCKED
+PASS: the official's reset alone does not start it: the sensors must be tested again
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+PASS: after the reset, a gas test, a fresh Start and the start check, it runs
+interlock: RUN -> TRIP_FAULT interrupted
+PASS: the power gate killed and started again: the power stays off
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_FAULT silent
+PASS: both frozen, the power gate wakes first: still off
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_FAULT out_of_step
+PASS: the machine's own program frozen: it wakes with its breakers open, and Davy locked
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_FAULT interrupted
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TRIP_FAULT no_record
+PASS: the recorder dies during the recovery: still off
+
+== Reaction time: gas over 2% to both breakers open, measured by the machine
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+PASS: idle: every trip measured
+PASS: idle: every trip within 310 ms
+TIMING: idle n=8 ms: 146 144 150 145 144 155 50 38 (median 144, worst 155)
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_GAS
+PASS: busy: every trip measured
+PASS: busy: every trip within 310 ms
+TIMING: busy n=8 ms: 135 137 126 204 203 203 102 102 (median 135, worst 204)
+
+== The record
+PASS: it wrote down TEST
+PASS: it wrote down LOCKED .* passed: official
+PASS: it wrote down TRIP_FAULT .* failed_test: official
+PASS: it wrote down RUN
+PASS: it wrote down TRIP_GAS
+PASS: it wrote down TRIP_HIGH
+PASS: it wrote down TRIP_FAULT
+PASS: it wrote down TAMPER
+PASS: it wrote down DEAD
+interlock: TRIP_GAS -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+interlock: RUN -> TRIP_FAULT no_record
+PASS: no record, no power
+interlock: TRIP_FAULT -> LOCKED
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+interlock: LOCKED -> CHECK
+interlock: CHECK -> CHECK
+interlock: CHECK -> RUN
+PASS: a restarted recorder keeps every earlier line
+PASS: and writes new ones
+PASS: every line is chained to the one before: the chain is whole
+PASS: a line changed afterwards shows
+PASS: so does a line taken out
+PASS: and a recorder started on it writes that down
+
+All checks passed.
+exit 0

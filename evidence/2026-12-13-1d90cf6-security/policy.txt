@@ -1,0 +1,12 @@
+QNX davy 8.0.0 2026/06/05-16:21:14EDT QEMU_virt aarch64le
+policy id:d199be93 (immutable)
+interlock_t:  CHANNEL_CONNECT allow root non-root inherit lock subrange 1-1 (power_t);
+power_t:  CHANNEL_CONNECT allow root non-root inherit lock subrange 3-3 (rig_t);
+rig_t:  CHANNEL_CONNECT allow root non-root inherit lock subrange 2-2 (interlock_t);
+sensor1_t:  CHANNEL_CONNECT allow root non-root inherit lock subrange 2-3 (interlock_t,rig_t);
+sensor2_t:  CHANNEL_CONNECT allow root non-root inherit lock subrange 2-3 (interlock_t,rig_t);
+panel_t:  CHANNEL_CONNECT allow root non-root inherit lock subrange 2-3 (interlock_t,rig_t);
+official_t:  CHANNEL_CONNECT allow root non-root inherit lock subrange 2-2 (interlock_t);
+record_t:  CHANNEL_CONNECT allow root non-root inherit lock subrange 2-2 (interlock_t);
+view_t: 
+visitor_t: 
