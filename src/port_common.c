@@ -53,7 +53,7 @@ bool kept_load(const char *path, struct kept *k)
     bool ok = fd >= 0 && read(fd, k, sizeof *k) == (ssize_t)sizeof *k && read(fd, &extra, 1) == 0;
     if (fd >= 0) close(fd);
     return ok && !memcmp(k->magic, "DAVY", 4) && k->version == KEPT_VERSION && k->sum == kept_sum(k) &&
-           k->state >= 0 && k->state <= 8 && k->locks >= 0 && k->locks < 1 << 9 && k->fault >= 0 && k->fault <= NO_STATE &&
+           k->state >= 0 && k->state <= 8 && k->locks >= 0 && k->locks < 1 << 9 && k->fault >= 0 && k->fault <= INTERRUPTED &&
            k->who >= 0 && k->who <= 3;
 }
 

@@ -2,6 +2,7 @@
  * It also runs a "simple" monitor for comparison: our own plain trip switch, not a real product. */
 #include "port.h"
 #include "model.h"
+#include "gate.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -19,7 +20,9 @@ int main(void)
     int air = 40, target = 40, cut = 0, sensor = 40, other = 40, cheat = SENSOR_OK, bridge = 0;
     double sealed = 40;
     bool motor = false, simple = false, simple_dead = false;
-    int64_t order = 0, value, next = 0;
+    struct gate order;
+    int64_t value, next = 0;
+    gate_init(&order);
     bool allowed = port_allowed(); /* without a policy anyone could send the order */
     setvbuf(stdout, NULL, _IOLBF, 0);
     srand((unsigned)now_ms());
@@ -46,7 +49,7 @@ int main(void)
             other = pair ? sensor_read(&SENSOR_MODELS[SENSOR_PAIRS[pair].second], &model[1], near, now, TICK_MS) : near + rand() % 5;
 
             /* Hardware watchdog: no fresh order from the power gate opens both breakers. */
-            int orders = stamp_fresh(order, now) ? stamp_bits(order) : 0;
+            int orders = gate_obey(&order, now);
             motor = (orders | bridge) == (PERMIT_SWITCH | PERMIT_BREAKER);
             if (sensor >= GAS_TRIP && !simple_dead) simple = false;
 
@@ -60,7 +63,7 @@ int main(void)
             next = now + TICK_MS;
         }
         if (!port_wait(next, &code, &value)) continue;
-        if (code == P_ORDER && allowed) order = value;
+        if (code == P_ORDER && allowed) { int64_t at = now_ms(); gate_hear(&order, stamp_bits(value), stamp_time(value, at), at); }
         if (code == P_GAS && value >= 0 && value <= GAS_MAX) target = (int)value;
         if (code == P_SENSOR) cheat = (int)value;
         if (code == P_BRIDGE) bridge = (int)value & 3;

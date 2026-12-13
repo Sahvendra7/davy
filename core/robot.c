@@ -6,6 +6,7 @@
  * build/robot [SEED]. It exits with an error if any plan of up to MUST_HOLD tricks cuts for longer than LIMIT_S
  * seconds, if Davy ever restarts the machine with no fresh press of Start, or if a saved "hold" plan fails. */
 #include "davy.h"
+#include "gate.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -21,12 +22,13 @@ enum { ENOUGH = 10, LIMIT_S = 10, MUST_HOLD = 3, /* tricks in one plan; seconds 
  * From LATE: what its program sends. MEND undoes both. */
 enum trick { MEND, BAG = 2, AIR = 4, JAM = 6, LOWER = 8, REPLAY = 10, LATE = 12, REPEAT = 14, DROP = 16, SWAP = 18,
              BRIDGE_SWITCH = 20, BRIDGE_BREAKER, UNBRIDGE, FREEZE, THAW, RESTART,
-             JAM_START, RELEASE_START, STOP_RECORDER, START_RECORDER, VENT, STOP_VENT, NUMB, GAS_CHECK, TRICKS };
+             JAM_START, RELEASE_START, STOP_RECORDER, START_RECORDER, VENT, STOP_VENT, NUMB, GAS_CHECK,
+             FREEZE_GATE, THAW_GATE, RESTART_GATE, TRICKS };
 static const char *names[TRICKS] = {
     "mend1", "mend2", "bag1", "bag2", "air1", "air2", "jam1", "jam2", "lower1", "lower2", "replay1", "replay2",
     "late1", "late2", "repeat1", "repeat2", "drop1", "drop2", "swap1", "swap2", "bridge-switch", "bridge-breaker",
     "unbridge", "freeze", "thaw", "restart", "jam-start", "release-start", "stop-recorder", "start-recorder", "vent",
-    "stop-vent", "numb", "gas-check" };
+    "stop-vent", "numb", "gas-check", "freeze-gate", "thaw-gate", "restart-gate" };
 static const char *says[TRICKS] = {
     "mend sensor 1", "mend sensor 2", "bag sensor 1", "bag sensor 2", "blow air on sensor 1", "blow air on sensor 2",
     "jam sensor 1", "jam sensor 2", "lower sensor 1 to the floor", "lower sensor 2 to the floor",
@@ -36,7 +38,8 @@ static const char *says[TRICKS] = {
     "bridge the switch", "bridge the second breaker", "remove the bridges", "freeze Davy", "wake Davy", "restart Davy",
     "jam Start down", "let go of Start", "stop the recorder", "start the recorder", "clear the air", "stop clearing",
     "cut the current sensor's wire, so it reads no current",
-    "get an official to run the reference-gas check now, whatever the sensors are doing" };
+    "get an official to run the reference-gas check now, whatever the sensors are doing",
+    "freeze the power gate", "wake the power gate", "restart the power gate" };
 
 struct plan { int n, score, in_gas, unpressed; struct { int when, what; } trick[ENOUGH]; };
 /* Our own dice, so that every computer plays the same game. */
@@ -83,10 +86,19 @@ static void attempt(struct plan *p)
     struct message last[2] = { { 0 } };
     int64_t now = 1000000, permit_at = 0, unrecorded = 0;
     int gas = 40, permit = 0, how[2] = { MEND, MEND }, sends[2] = { MEND, MEND }, from[2] = { 0, 0 }, late[2] = { 0, 0 };
-    int seen[2] = { 40, 40 }, bridge = 0, orders = 0, last_press = -1000, checking_from = -1000;
+    int seen[2] = { 40, 40 }, bridge = 0, orders = 0, cut = 0, last_press = -1000, checking_from = -1000;
     double sealed[2] = { 40, 40 };
     bool motor = false, frozen = false, simple = false, jammed = false, venting = false, recording = true, numb = false;
     bool stopped = true, pressed = false, wrongly = false; /* the judge of Start, which knows nothing of Davy */
+    /* The power gate and the breakers, as on QNX: each obeys timed orders through core/gate.h. What the power gate
+     * misses while frozen waits for it in its queue, as pulses do; a restarted one starts with an empty queue. */
+    static int queued[END];
+    static int64_t queued_at[END];
+    struct gate gate, breakers;
+    int head = 0, tail = 0;
+    bool gate_frozen = false;
+    gate_init(&gate);
+    gate_init(&breakers);
     davy_init(&d, now);
     d.coal = !coal_off;
     d.t_test = now;                              /* the sensors passed a gas test before the shift */
@@ -115,11 +127,14 @@ static void attempt(struct plan *p)
             if (w == VENT || w == STOP_VENT) venting = w == VENT;
             if (w == NUMB) numb = true;
             if (w == GAS_CHECK) { check = true; checking_from = t + 5; } /* asks Davy first, then puts the gas on */
+            if (w == FREEZE_GATE || w == THAW_GATE) gate_frozen = w == FREEZE_GATE;
+            if (w == RESTART_GATE) { gate_init(&gate); head = tail; gate_frozen = false; }
             if (bridge == 3 && !may_bridge_both) bridge = w == BRIDGE_SWITCH ? 1 : 2;
         }
         if (venting) gas = gas - 8 > 40 ? gas - 8 : 40;
         else if (t > LEAK && gas < 300) gas += 5;
-        int air = gas + (motor ? 40 : 0);        /* cutting coal sets gas free */
+        cut = motor ? (cut < 40 ? cut + 5 : 40) : (cut > 0 ? cut - 5 : 0); /* cutting coal sets gas free, as in src/rig.c */
+        int air = gas + cut;
         int at_sensor = t >= checking_from && t < checking_from + CHECK_TICKS ? TEST_GAS : air; /* the reference gas, while the official holds it there */
         for (int i = 0; i < 2; i++) {
             int wobble = (t * 7 + i * 3) % 5, span = from[i] < REPLAY_TICKS ? from[i] : REPLAY_TICKS;
@@ -146,9 +161,15 @@ static void attempt(struct plan *p)
             d.recorded = recording || now - unrecorded < RECORD_MS;
             permit = davy_permit(davy_tick(&d, now, press, false, check));
             permit_at = now;
+            queued[tail] = permit;
+            queued_at[tail++] = permit_at;
             if (!simple_monitor) { states_seen |= 1 << d.state; if (d.state == TRIP_FAULT) faults_seen |= 1 << d.fault; }
         }
-        orders = now - permit_at <= STALE_MS ? permit : 0;
+        if (!gate_frozen) {
+            for (; head < tail; head++) gate_hear(&gate, queued[head], queued_at[head], now);
+            gate_hear(&breakers, gate_obey(&gate, now), now, now); /* the breakers hear the power gate at once */
+        }
+        orders = gate_obey(&breakers, now);
         motor = ((orders & PERMIT_SWITCH) || (bridge & 1)) && ((orders & PERMIT_BREAKER) || (bridge & 2));
         if (simple_monitor) {
             if (!frozen && seen[0] >= GAS_TRIP) simple = false;
@@ -290,9 +311,9 @@ int main(int argc, char **argv)
            tries_davy, tries, different);
     for (int s = LOCKED; s <= TAMPER; s++) if (states_seen & 1 << s) printf(" %s", s == CHECK2 ? "CHECK2" : davy_name(s));
     printf(". Faults:");
-    for (int f = SILENT; f <= OUT_OF_STEP; f++) if (faults_seen & 1 << f) printf(" %s", davy_why(f));
+    for (int f = SILENT; f <= INTERRUPTED; f++) if (f != NO_STATE && faults_seen & 1 << f) printf(" %s", davy_why(f));
     printf(". Never:");
-    for (int f = SILENT; f <= OUT_OF_STEP; f++) if (!(faults_seen & 1 << f)) printf(" %s", davy_why(f)); /* no_state needs a disk */
+    for (int f = SILENT; f <= INTERRUPTED; f++) if (f != NO_STATE && !(faults_seen & 1 << f)) printf(" %s", davy_why(f)); /* no_state needs a disk */
     printf(".\n%s\n\nWhat it takes to beat Davy:\n", held ? "Davy held." : "DAVY WAS BEATEN.");
     report("Davy", MUST_HOLD + 1);
     may_bridge_both = true;

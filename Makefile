@@ -10,23 +10,23 @@ WARN += $(if $(RELEASE),-DDAVY_RELEASE)
 all: $(PROGS:%=build/host$(R)/davy-%)
 qnx: $(PROGS:%=build/qnx$(R)/davy-%)
 
-build/host$(R)/davy-sensor%: src/sensor.c src/port_posix.c src/port_common.c core/davy.c core/chain.c src/port.h core/davy.h core/chain.h
+build/host$(R)/davy-sensor%: src/sensor.c src/port_posix.c src/port_common.c core/davy.c core/chain.c src/port.h core/davy.h core/chain.h core/gate.h
 	@mkdir -p $(@D)
 	$(CC) $(WARN) -DSENSOR=$* $(filter %.c,$^) -o $@
 
-build/host$(R)/davy-%: src/%.c src/port_posix.c src/port_common.c core/davy.c core/chain.c src/port.h core/davy.h core/chain.h
+build/host$(R)/davy-%: src/%.c src/port_posix.c src/port_common.c core/davy.c core/chain.c src/port.h core/davy.h core/chain.h core/gate.h
 	@mkdir -p $(@D)
 	$(CC) $(WARN) $(filter %.c,$^) -o $@
 
-build/qnx$(R)/davy-sensor%: src/sensor.c src/port_qnx.c src/port_common.c core/davy.c core/chain.c src/port.h core/davy.h core/chain.h
+build/qnx$(R)/davy-sensor%: src/sensor.c src/port_qnx.c src/port_common.c core/davy.c core/chain.c src/port.h core/davy.h core/chain.h core/gate.h
 	@mkdir -p $(@D)
 	$(QCC) $(WARN) -D_QNX_SOURCE -DSENSOR=$* $(filter %.c,$^) -lsocket -lsecpol -o $@
 
-build/qnx$(R)/davy-%: src/%.c src/port_qnx.c src/port_common.c core/davy.c core/chain.c src/port.h core/davy.h core/chain.h
+build/qnx$(R)/davy-%: src/%.c src/port_qnx.c src/port_common.c core/davy.c core/chain.c src/port.h core/davy.h core/chain.h core/gate.h
 	@mkdir -p $(@D)
 	$(QCC) $(WARN) -D_QNX_SOURCE $(filter %.c,$^) -lsocket -lsecpol -o $@
 
-build/test: core/test_davy.c core/davy.c core/chain.c core/davy.h core/chain.h src/port.h
+build/test: core/test_davy.c core/davy.c core/chain.c core/davy.h core/chain.h core/gate.h src/port.h
 	@mkdir -p $(@D)
 	$(CC) $(WARN) -fsanitize=address,undefined -pthread $(filter %.c,$^) -o $@
 
@@ -34,7 +34,7 @@ build/coal: core/coal.c core/davy.c core/davy.h core/model.h
 	@mkdir -p $(@D)
 	$(CC) $(WARN) $(filter %.c,$^) -o $@
 
-build/robot: core/robot.c core/davy.c core/davy.h
+build/robot: core/robot.c core/davy.c core/davy.h core/gate.h
 	@mkdir -p $(@D)
 	$(CC) $(WARN) $(filter %.c,$^) -o $@
 

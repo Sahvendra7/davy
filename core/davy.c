@@ -81,6 +81,9 @@ void davy_reading(struct davy *d, int gas, int other, bool motor, int closed, in
     if (at - d->t_read > STALE_MS) lock(d, TRIP_FAULT, SILENT); /* nobody knows what happened in between */
     d->t_read = at;
     if (d->state == RUN && motor && d->t_on < 0) d->t_on = at;
+    /* Running, and something other than Davy opened a breaker: a frozen, starved or restarted power gate, say. When it
+     * comes back it must not bring the power back with it, so lock, for an official and a new start check. */
+    if (d->state == RUN && d->t_on >= 0 && closed != davy_permit(RUN)) lock(d, TRIP_FAULT, INTERRUPTED);
     for (int i = 0; i < 2; i++) {
         if (now[i] != d->seen[i]) d->t_moved[i] = at;
         if (now[i] < GAS_CLEAN) lock(d, TRIP_FAULT, BLIND); /* first, so that a sensor this low is called covered */
@@ -215,6 +218,6 @@ const char *davy_name(int state)
 const char *davy_why(int fault)
 {
     static const char *names[] = { "none", "silent", "stuck", "differ", "blind", "fell", "no_proof", "no_record",
-                                   "killed", "failed_test", "out_of_step", "no_state" };
-    return fault >= NO_FAULT && fault <= NO_STATE ? names[fault] : "?";
+                                   "killed", "failed_test", "out_of_step", "no_state", "interrupted" };
+    return fault >= NO_FAULT && fault <= INTERRUPTED ? names[fault] : "?";
 }

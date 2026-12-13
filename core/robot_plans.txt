@@ -21,3 +21,7 @@ beat 123 bridge-switch 225 bridge-breaker      # both breakers bridged
 beat 290 replay1 290 replay2                   # both sensors replay their last 10 s
 hold 290 bag1 290 bag2 320 restart 330 gas-check   # restart Davy, then get the reference-gas check done on bagged sensors
 hold 2 gas-check 2 jam1                        # the check on a jammed sensor, at the start of the shift
+hold 101 freeze-gate 113 thaw-gate   # the power gate frozen 1.2 s while cutting: the breakers open, then it wakes
+hold 101 freeze-gate 119 thaw-gate   # the same for 1.8 s, still between two presses of Start
+hold 101 freeze 101 freeze-gate 113 thaw-gate 115 thaw   # both frozen; the power gate wakes first
+hold 101 freeze-gate 113 restart-gate   # the power gate frozen, then killed and started again

@@ -22,7 +22,9 @@ launch() { # name type priority args...
     name=$1 type=$2 pri=$3; shift 3
     # QNX refuses pulses between users, so the programs that send them share one. The screen, the record,
     # the buttons and each sensor have their own, and send ordinary messages, which Davy checks.
-    case $name in view) uid=801;; record) uid=802;; sensor1) uid=${SENSOR1%:*};; sensor2) uid=${SENSOR2%:*};; *) uid=800;; esac
+    # POWER_UID, RIG_UID: only for measuring separate users (see the power-gate sprint); a policy must allow them to pulse.
+    case $name in view) uid=801;; record) uid=802;; sensor1) uid=${SENSOR1%:*};; sensor2) uid=${SENSOR2%:*};;
+        power) uid=${POWER_UID:-800};; rig) uid=${RIG_UID:-800};; *) uid=800;; esac
     if [ $QNX ]; then on -p "$pri" ${POLICY:+-T "$type" -u $uid:$uid} $BIN/davy-"$name" "$@" &
     else $BIN/davy-"$name" "$@" & eval "pid_$name=$!"
     fi
@@ -324,6 +326,27 @@ cheats() {
         on -T panel_t -u $PANEL sh -c "rm -f $STATE" 2>/dev/null
         got "nor delete them" "$([ -f "$STATE" ] && echo kept)" kept # looked at as root: the crew cannot even see the file
     fi
+
+    say "Interrupted: a program frozen or restarted while the machine runs"
+    ready; sig power STOP; sleep 2
+    check "the power gate frozen: the power goes off" motor=0
+    sig power CONT; sleep 3
+    check "it wakes: the power stays off, and Davy has locked for an official" state=TRIP_FAULT why=interrupted motor=0
+    ctl start; sleep 3
+    check "the crew's Start does not bring it back" state=TRIP_FAULT motor=0
+    official reset; sleep 1
+    check "the official's reset alone does not start it: the sensors must be tested again" state=LOCKED motor=0 tested=0
+    tested; ctl start; until_is "state=RUN why=none motor=1"
+    check "after the reset, a gas test, a fresh Start and the start check, it runs" state=RUN motor=1
+    ready; sig power KILL; sleep 2; launch power power_t 35; sleep 3
+    check "the power gate killed and started again: the power stays off" state=TRIP_FAULT why=interrupted motor=0
+    ready; sig power STOP; sig interlock STOP; sleep 2; sig power CONT; sleep 1; sig interlock CONT; sleep 3
+    check "both frozen, the power gate wakes first: still off" state=TRIP_FAULT motor=0
+    ready; sig rig STOP; sleep 2; sig rig CONT; sleep 3
+    check "the machine's own program frozen: it wakes with its breakers open, and Davy locked" state=TRIP_FAULT motor=0 # silent or out_of_step, as the timing falls
+    ready; sig power STOP; sleep 2; sig power CONT; sleep 2; sig record KILL; sleep 4; official reset; sleep 1; ctl start; sleep 3
+    check "the recorder dies during the recovery: still off" state=TRIP_FAULT why=no_record motor=0
+    launch record $RECORD_T 10 "$RECORD"; sleep 2
 
     say "The record"
     tail -n +$((lines + 1)) "$RECORD" > "$RECORD.new"

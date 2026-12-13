@@ -3,6 +3,7 @@
 #include "port.h" /* only its stamps, which need no operating system */
 #include <pthread.h>
 #include "chain.h"
+#include "gate.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,10 +18,11 @@ static int cutting, share;       /* gas that cutting coal sets free, and the per
 static bool stuck, stuck2, bag, deaf, deaf2, bridge, bridge2, unplugged, breaker_stuck, switch_stuck, sudden;
 static bool press_test;
 static bool numb;                /* the current sensor is dead, and says the motor never runs */
+static bool cut_off;             /* something other than Davy opened both breakers: a frozen power gate, say */
 
 static int closed(void)
 {
-    return davy_permit(d.state) & ~(breaker_stuck ? PERMIT_BREAKER : 0) & ~(switch_stuck ? PERMIT_SWITCH : 0);
+    return cut_off ? 0 : davy_permit(d.state) & ~(breaker_stuck ? PERMIT_BREAKER : 0) & ~(switch_stuck ? PERMIT_SWITCH : 0);
 }
 
 static bool motor(void)
@@ -79,7 +81,7 @@ static void fresh(void)
     skew = 0;
     cutting = 40;
     share = 100;
-    stuck = stuck2 = bag = deaf = deaf2 = bridge = bridge2 = unplugged = breaker_stuck = switch_stuck = sudden = numb = false;
+    stuck = stuck2 = bag = deaf = deaf2 = bridge = bridge2 = unplugged = breaker_stuck = switch_stuck = sudden = numb = cut_off = false;
     davy_init(&d, now);
     go(300, false, false);
     gas_test(TEST_GAS);
@@ -99,7 +101,7 @@ static void locked(enum davy_state s, enum davy_fault f)
     gas = 40;
     skew = 0;
     share = 100;
-    stuck = stuck2 = bag = deaf = deaf2 = bridge = bridge2 = unplugged = breaker_stuck = switch_stuck = numb = false;
+    stuck = stuck2 = bag = deaf = deaf2 = bridge = bridge2 = unplugged = breaker_stuck = switch_stuck = numb = cut_off = false;
     d.recorded = d.kept = true;
     OK(go(4000, true, false) == s);
     if (s == TRIP_FAULT && d.state == s && go(200, false, true) == s) go(200, false, true); /* the cliff back down */
@@ -415,6 +417,7 @@ static void trace(void)
             if (ONE_IN(40)) skew = rand() % 3 ? 0 : rand() % 120 - 20;
             int air = gas + (motor() && !deaf ? cutting : 0), h = bag ? gas : air + n % 2, g = stuck ? gas : h - skew;
             if (ONE_IN(60)) numb = !numb;
+            if (ONE_IN(90)) cut_off = !cut_off; /* something else opens the breakers: a frozen power gate */
             bool m = motor() && !numb;
             int b = closed();
             int64_t at = now - (!ONE_IN(30) ? 0 : rand() % 2000);
@@ -574,6 +577,87 @@ static void coal_rule(void)
 
 /* After a reboot the interlock reads its locks back from a file. If it cannot (missing, corrupt, an old format), it
  * does not know what was locked, so an official must look. And if it cannot save them, the machine stops. */
+/* The power gate and the breakers (core/gate.h): once their order lapses they stay open, whatever arrives, until they
+ * are told "off" and then taken through the start check again, one breaker at a time. */
+static void gate_rules(void)
+{
+    const int B = PERMIT_BREAKER, S = PERMIT_SWITCH, BOTH = PERMIT_SWITCH | PERMIT_BREAKER;
+    int64_t t = 5000000;
+    struct gate g;
+    /* just started: a running permit is not enough, it must be told "off" first */
+    gate_init(&g);
+    gate_hear(&g, BOTH, t, t);
+    OK(gate_obey(&g, t) == 0);
+    /* the start check, a step at a time */
+    int steps[] = { 0, B, S, BOTH };
+    for (int i = 0; i < 4; i++) { t += TICK_MS; gate_hear(&g, steps[i], t, t); }
+    OK(gate_obey(&g, t) == BOTH);
+    /* a replayed or out-of-order permit is ignored, and so is one from the future */
+    gate_hear(&g, B, t - 50, t);
+    OK(gate_obey(&g, t) == BOTH);
+    gate_hear(&g, 0, t + 5000, t);
+    OK(gate_obey(&g, t) == BOTH);
+    /* frozen for longer than a permit lasts: open, and a fresh running permit does not close it again */
+    t += STALE_MS + TICK_MS;
+    OK(gate_obey(&g, t) == 0);
+    gate_hear(&g, BOTH, t, t);
+    OK(gate_obey(&g, t) == 0);
+    /* the same when the fresh permit arrives before it looks at the clock: the gap itself counts */
+    gate_init(&g);
+    for (int i = 0; i < 4; i++) { t += TICK_MS; gate_hear(&g, steps[i], t, t); }
+    t += STALE_MS + TICK_MS;
+    gate_hear(&g, BOTH, t, t);
+    OK(gate_obey(&g, t) == 0);
+    /* told "off", then the whole start check again: it closes */
+    for (int i = 0; i < 4; i++) { t += TICK_MS; gate_hear(&g, steps[i], t, t); }
+    OK(gate_obey(&g, t) == BOTH);
+    /* a delayed permit, already too old to obey, changes nothing */
+    gate_hear(&g, 0, t - STALE_MS - 1, t);
+    OK(gate_obey(&g, t) == BOTH);
+    /* skipping a step of the start check opens it, until it is told "off" */
+    gate_init(&g);
+    t += TICK_MS; gate_hear(&g, 0, t, t);
+    t += TICK_MS; gate_hear(&g, BOTH, t, t);
+    OK(gate_obey(&g, t) == 0);
+    t += TICK_MS; gate_hear(&g, 0, t, t);
+    t += TICK_MS; gate_hear(&g, B, t, t);
+    OK(gate_obey(&g, t) == B);
+    /* nonsense opens it */
+    t += TICK_MS; gate_hear(&g, 7, t, t);
+    OK(gate_obey(&g, t) == 0);
+    t += TICK_MS; gate_hear(&g, B, t, t);
+    OK(gate_obey(&g, t) == 0);
+    t += TICK_MS; gate_hear(&g, -1, t, t);
+    OK(gate_obey(&g, t) == 0);
+    /* opening is always allowed, a step at a time or all at once */
+    gate_init(&g);
+    for (int i = 0; i < 4; i++) { t += TICK_MS; gate_hear(&g, steps[i], t, t); }
+    t += TICK_MS; gate_hear(&g, S, t, t);
+    OK(gate_obey(&g, t) == S);
+    t += TICK_MS; gate_hear(&g, 0, t, t);
+    OK(gate_obey(&g, t) == 0);
+}
+
+/* Something other than Davy opened the breakers while it ran: a frozen or restarted power gate. Davy must lock, so
+ * that the power cannot come back when that program wakes up: an official looks, then a fresh start check. */
+static void interrupted(void)
+{
+    running();
+    cut_off = true;
+    go(300, false, false);
+    OK(d.state == TRIP_FAULT && d.fault == INTERRUPTED);
+    cut_off = false;
+    OK(go(3000, true, false) == TRIP_FAULT && !motor()); /* the power gate is back: still off, whoever presses Start */
+    locked(TRIP_FAULT, INTERRUPTED);
+    /* Davy itself stopping the machine is not an interruption */
+    running();
+    gas = 300;
+    OK(go(500, false, false) == TRIP_GAS);
+    gas = 40;
+    go(3000, false, false);
+    OK(d.state != TRIP_FAULT);
+}
+
 static void kept_state(void)
 {
     fresh(); davy_recover(&d, now, -1, 0);
@@ -629,6 +713,8 @@ int main(int argc, char **argv)
     stamps();
     expiry();
     kept_state();
+    gate_rules();
+    interrupted();
     coal_rule();
     chain();
     snapshots();

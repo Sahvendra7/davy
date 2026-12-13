@@ -11,4 +11,6 @@ LOAD=
 [ "$RELEASE" ] && LOAD="$LOAD export RELEASE=1;"
 [ "$DAVY_SENSORS" ] && LOAD="$LOAD export DAVY_SENSORS=$DAVY_SENSORS;" # simulated sensor profile, core/model.h
 [ "$DAVY_COAL" ] && LOAD="$LOAD export DAVY_COAL=$DAVY_COAL;"
+[ "$POWER_UID" ] && LOAD="$LOAD export POWER_UID=$POWER_UID;" # separate users, for measuring only
+[ "$RIG_UID" ] && LOAD="$LOAD export RIG_UID=$RIG_UID;"
 exec qnx/ssh.sh "cd /data/davy || exit 1; $LOAD sh davy.sh $1"

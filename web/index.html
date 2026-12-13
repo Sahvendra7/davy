@@ -153,6 +153,7 @@ const FAULT = {
   no_proof: ["A breaker did not open when tested, or the machine had power but showed no current. An official must look.", "breaker or current test failed"],
   no_record: ["Nobody is keeping the record. No record, no power.", "no record being kept"],
   killed: ["Someone killed the safety program while the machine was running. An official must look.", "safety program was killed"],
+  interrupted: ["Something other than Davy cut the power while the machine ran: its power gate froze or restarted, say. So that the power cannot come back by itself when that program wakes up, an official must look, then a fresh start.", "power cut by something else"],
   no_state: ["After a restart it could not read back which locks were set, or cannot save them. An official must look.", "saved locks missing or unreadable"],
   failed_test: ["A sensor read too little of the reference gas, or too much, or too late. It is worn out or blocked, or the gas is wrong. An official must look.", "failed the reference-gas check"],
 };

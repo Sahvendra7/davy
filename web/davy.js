@@ -6,7 +6,7 @@ const TEST_GAS = 220, TEST_PASS = 198, TEST_TOP = 242, RESPOND_MS = 30000, TEST_
 const PRESS_MS = 2000, LIVE_MS = 500, PROOF_MS = 500, CHECK_MS = 3000, FALL_WINDOW = 20, FALL = 5, FALL_WINDOWS = 3;
 const STATES = ["LOCKED", "CHECK", "CHECK2", "TEST", "RUN", "TRIP_GAS", "TRIP_FAULT", "TRIP_HIGH", "TAMPER"];
 const FAULTS = ["none", "silent", "stuck", "differ", "blind", "fell", "no_proof", "no_record", "killed", "failed_test",
-                "out_of_step", "no_state"]; // out_of_step needs davy_hear(), which the page leaves out
+                "out_of_step", "no_state", "interrupted"]; // out_of_step needs davy_hear(), which the page leaves out
 const PERMIT = { CHECK: 2, CHECK2: 1, RUN: 3 }; // 1: the switch may close. 2: the second breaker may
 
 class Davy {
@@ -49,6 +49,7 @@ class Davy {
     if (at - this.read > STALE_MS) this.lock("TRIP_FAULT", "silent");
     this.read = at;
     if (this.state === "RUN" && motor && this.on < 0) this.on = at;
+    if (this.state === "RUN" && this.on >= 0 && closed !== PERMIT.RUN) this.lock("TRIP_FAULT", "interrupted"); // see core/davy.c
     [gas, other].forEach((g, i) => {
       if (g !== this.seen[i]) this.moved[i] = at;
       if (g < GAS_CLEAN) this.lock("TRIP_FAULT", "blind");
