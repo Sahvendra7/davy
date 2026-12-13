@@ -118,6 +118,7 @@ To cheat it yourself with buttons, open [web/index.html](web/index.html) in a br
 | Kill or freeze one sensor's program | Each sensor has its own. Davy says which one went quiet. Power off | `davy_hear()` in [core/davy.c](core/davy.c) |
 | Repeat, drop or forge a sensor's message | Every message is numbered, and QNX says who sent it. A wrong number locks it | `davy_hear()` in [core/davy.c](core/davy.c) |
 | Freeze or kill the safety program | Power needs a fresh permit. Silence means off | [src/power.c](src/power.c) |
+| Freeze or restart the power gate while the machine runs, so that the power comes back when it wakes | The breakers stay open until told off and taken through a new start check; Davy locks `interrupted`, for an official | [core/gate.h](core/gate.h) |
 | Boot QNX without the security policy | Davy, the power gate and the breakers refuse to run the machine, unless whoever started Davy set `DAVY_UNGUARDED=1` for a demonstration. A release build ignores that too | `port_allowed()` in [src/port_common.c](src/port_common.c) |
 | A rogue program orders the power on | The kernel refuses the connection | [policy/davy.secpol](policy/davy.secpol) |
 | Hack the start button, which *is* allowed to talk to Davy, and forge orders | Davy asks the kernel who sent each message | `welcome()` in [src/port_qnx.c](src/port_qnx.c) |
@@ -163,6 +164,11 @@ flowchart LR
 - **Off is the default.** Power needs a permit less than a second old. Both breakers open without one.
 - **The interlock never waits.** It only receives and sends QNX pulses, so a stuck program cannot hold it up.
 - **Old messages are worthless.** Every message carries the time it was made, so a backlog cannot turn the power on. Ages are counted round the clock's wrap, so this still works after 99 days of uptime.
+- **Once off, off until a new start check.** If the power gate or the breakers miss their orders for longer than a
+  permit lasts (frozen, starved of time, killed, restarted), they open and stay open, whatever arrives next, until told
+  "off" and taken through the start check again, one breaker at a time
+  ([core/gate.h](core/gate.h)). And if the breakers open under Davy while it runs, Davy locks (`interrupted`), so an
+  official must look first. A program waking up cannot bring the power back.
 - **Two sensors, two programs.** If one dies, freezes or repeats itself, Davy locks, and says which. On QNX neither can speak for the other.
 - **The 2% limit waits for nobody.** Either sensor's message stops the machine at once, before the other one reports.
 - **It believes the bad news.** Broken gas sensors usually miss gas and hardly ever invent it. So Davy obeys whichever
@@ -253,10 +259,13 @@ flowchart LR
 - **The interlock, the power gate and the machine share one user.** QNX refuses pulses between users, and they talk in
   pulses, so if one of them were hacked it could freeze the others, or write the interlock's saved locks (both tried
   on QNX with the policy, as the machine's user: they work; the crew's user is refused). Freezing the interlock turns
-  the power off and locks it; freezing the power gate turns the power off until it thaws, without a lock. Splitting them would not buy much: each of the three already
-  decides the power on its own (the machine *is* the breakers here), so a hacked one could turn the power on without
-  touching the others. It would need either the broad right to pulse other users, or messages that make the
-  interlock wait on its senders.
+  the power off and locks it. Freezing the power gate used to turn the power off only until it thawed; now Davy locks
+  `interrupted` and the power stays off until an official resets it and a new start check passes. Separate users were
+  tried on QNX (`POWER_UID`, `RIG_UID` in davy.sh, and the `connection` right for the three types): freezing each
+  other and writing the saved locks are then refused, the policy's wires still confine every type, and all checks
+  pass. They are not the default, because they do not stop the one thing that matters most: a hacked power gate that
+  follows the start check still turns the power on (tried, with `davy-cheat sequence`), as the machine's own program
+  could. Only a second, independent way to open a breaker would.
 - **A root program that QNX has given no type.** The policy keeps every typed program, even as root, away from Davy's
   wires, signals and memory, though not its files. It does not hold back QNX's own services or its console. It cannot forge Davy's messages, but it can start a program *as* one of Davy's types, and then it
   can. A real product would give everything a type.
