@@ -57,6 +57,7 @@ if [ "$where" = qnx ]; then
     qnx/ssh.sh true 2>/dev/null || { echo "QNX is not up: start it with qnx/boot.sh"; exit 1; }
     qnx/ssh.sh 'secpol -Q' | grep -q 'policy id:0' || { echo "A policy is loaded: reboot QNX (qnx/boot.sh) first"; exit 1; }
     qnx/ssh.sh 'uname -a; secpol -Q | head -1' | clean > "$out/target.txt"
+    mkdir -p build/qnx # a fresh clone has none yet
     qnx/linux.sh sh -c 'qcc -Vgcc_ntoaarch64le -std=gnu11 -O2 -Wall -Wextra -Icore -Isrc core/test_davy.c core/davy.c core/chain.c -o build/qnx/test-davy' || exit 1
     unit() { qnx/ssh.sh 'cat > /data/test-davy; chmod +x /data/test-davy; cd /data && ./test-davy' < build/qnx/test-davy; }
     run unit unit
