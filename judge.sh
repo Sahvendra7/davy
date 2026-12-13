@@ -49,8 +49,11 @@ fi
     grep -h -e '^core:' -e '^parity:' -e '^Davy held' -e 'attempts against Davy' "$out/unit.txt" | sed 's/^/- /'
     [ "$where" = mac ] || echo "- (on QNX: the core tests only; the robot and parity run on the Mac)"
     echo; echo "Reaction time, gas over 2% to both breakers open, in milliseconds:"; echo
-    grep -h '^TIMING' "$out"/checks*.txt | sed 's/^TIMING: /- /'
-    [ "$where" = qnx ] && echo && echo "QNX runs in QEMU (TCG, 2 processors): guest time, not hardware timing."
+    grep '^TIMING' "$out"/checks*.txt | sed 's|^.*/\(.*\)\.txt:TIMING: |- \1, |'
+    if [ "$where" = qnx ]; then
+        echo; echo "\`policy id:0\` above: no policy was loaded before the first run, as it must be. The policy runs load it."
+        echo; echo "QNX runs in QEMU (TCG, 2 processors): guest time, not hardware timing."
+    fi
 } > "$out/SCORECARD.md"
 echo; cat "$out/SCORECARD.md"
 ! grep -q '^FAIL' "$out"/*.txt

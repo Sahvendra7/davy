@@ -1,0 +1,34 @@
+interlock: the saved locks in ./build/state/interlock.state are missing or damaged, so an official must look
+rig: simulated sensors: ideal
+interlock: experimental coal rule on (simulated mine only)
+interlock: LOCKED
+interlock: WARNING: no security policy is loaded, so it cannot tell who sent what. It will not start the machine: this release build has no demonstration mode.
+interlock: LOCKED -> TRIP_FAULT no_state
+
+== Saved locks
+PASS: a fresh install has no saved locks, so it starts locked until an official looks
+interlock: TRIP_FAULT -> LOCKED
+
+== Normal running
+PASS: nothing runs until someone presses start
+PASS: it warns that no security policy checks who sends what
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+PASS: without a policy the power gate takes a permit from nobody
+cheat: reached the program it lies to
+PASS: nor the breakers an order
+cheat: reached the program it lies to
+PASS: and Davy will not start the machine
+rig: simulated sensors: ideal
+interlock: experimental coal rule on (simulated mine only)
+interlock: LOCKED
+interlock: WARNING: no security policy is loaded, so it cannot tell who sent what. It will not start the machine: this release build has no demonstration mode.
+interlock: LOCKED -> TEST
+interlock: TEST -> LOCKED
+PASS: a release build ignores DAVY_UNGUARDED: Davy will not start the machine
+PASS: nor will the power gate take a permit from nobody
+cheat: reached the program it lies to
+
+A release build cannot run the machine without the policy, so the other checks need POLICY=1.
+All checks passed.
+exit 0

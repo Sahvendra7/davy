@@ -1,0 +1,3 @@
+snapshots: 242 whole copies, 0 torn; a plain copy was torn 106068 times
+core: all tests pass
+exit 0
