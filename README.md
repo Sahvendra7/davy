@@ -226,7 +226,7 @@ flowchart LR
 | The browser copy makes the same decisions as the C code, step for step | That the coal rule works in a real mine: the one mine dataset we tried says it does not, at fixed sensors |
 | No plan of up to three robot tricks keeps the machine cutting in gas for over ten seconds, over 50 seeds | Tamper resistance: bridging both breakers, replaying both sensors, and root all beat it |
 | Gas over 2% opens the breakers within 310 ms on QNX in QEMU, also with busy programs below Davy's priority: worst 205 ms in 48 trips ([evidence/](evidence/)) | Reaction time on hardware: QEMU's is guest time |
-| As root under any of Davy's types, a program reaches only its own wires, and cannot change type, signal Davy or change user, even after asking for `able_priv` (`./judge.sh security`, 31 checks) | Root with no type: QNX's own services and the login shell. They can do all of it |
+| As root under any of Davy's types, a program reaches only its own wires, and cannot change type, signal Davy or change user, even after asking for `able_priv` (`./judge.sh security`: 26 checks; `./davy.sh cheat` with the policy runs the same 18 wiring and escalation checks) | Root with no type: QNX's own services and the login shell. They can do all of it |
 | The robot reaches every fault Davy can report, including a failed reference-gas check | Any robot trick against the saved locks or the record file: it models the logic, not the disk |
 | With simulated sensors other than the ideal ones, the coal rule locks honest shifts, and is switched off (`build/coal`) | How any real sensor behaves |
 
