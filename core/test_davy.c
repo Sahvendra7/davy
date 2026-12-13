@@ -658,6 +658,26 @@ static void interrupted(void)
     OK(d.state != TRIP_FAULT);
 }
 
+/* Woken from a freeze, Davy catches up on what queued meanwhile. The machine still ran for the first second of it,
+ * legitimately: that news is older than the stop, so it is not current with the switch open (TAMPER). Seen once in
+ * davy.sh under load, when a tick fell in the middle of the catching up. */
+static void stale_news(void)
+{
+    running();
+    int64_t froze = d.t_read;
+    now = froze + 2000;
+    davy_tick(&d, now, false, false, false);
+    OK(d.state == TRIP_FAULT && d.fault == SILENT);
+    for (int64_t at = froze + TICK_MS; at <= froze + 1000; at += TICK_MS) davy_reading(&d, 40 + (int)(at / TICK_MS % 2), 40, true, 3, at);
+    davy_tick(&d, now, false, false, false);
+    OK(d.state == TRIP_FAULT && d.fault == SILENT);
+    /* current that is newer than the stop is still tampering: a welded contact */
+    for (int64_t at = now + TICK_MS; at <= now + 700; at += TICK_MS) davy_reading(&d, 40 + (int)(at / TICK_MS % 2), 40, true, 0, at);
+    now += 700;
+    davy_tick(&d, now, false, false, false);
+    OK(d.state == TAMPER);
+}
+
 static void kept_state(void)
 {
     fresh(); davy_recover(&d, now, -1, 0);
@@ -715,6 +735,7 @@ int main(int argc, char **argv)
     kept_state();
     gate_rules();
     interrupted();
+    stale_news();
     coal_rule();
     chain();
     snapshots();

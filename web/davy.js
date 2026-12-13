@@ -12,7 +12,7 @@ const PERMIT = { CHECK: 2, CHECK2: 1, RUN: 3 }; // 1: the switch may close. 2: t
 class Davy {
   constructor(now) {
     Object.assign(this, { state: "LOCKED", fault: "none", locks: new Set(), recorded: true, kept: true, coal: true, gas: 0, seen: [0, 0], idle: [0, 0],
-                          read: now, since: now, pressed: now, moved: [now, now], live: -1, proof: -1, differ: -1, blind: -1, unpowered: -1, on: -1,
+                          read: now, since: now, pressed: now, moved: [now, now], live: -1, proof: -1, differ: -1, blind: -1, unpowered: -1, on: -1, stop: -1,
                           passed: -1, rise: [-1, -1], took: [-1, -1], peak: [0, 0] });
     this.level();
   }
@@ -65,7 +65,7 @@ class Davy {
     const began = (seen, start) => (!seen ? -1 : start < 0 ? at : start);
     this.blind = began(blind, this.blind);
     this.differ = began(Math.abs(gas - other) > GAS_DIFFER && this.state !== "TEST", this.differ);
-    this.live = began(motor && this.state !== "RUN", this.live);
+    this.live = began(motor && this.state !== "RUN" && at > this.stop, this.live); // older current is news caught up after a freeze
     this.unpowered = began(this.state === "RUN" && !motor, this.unpowered);
     this.proof = began(this.checking && closed === this.permit && !motor, this.proof);
   }
@@ -110,6 +110,7 @@ class Davy {
     if (start) [start, this.pressed] = [now - this.pressed >= PRESS_MS, now];
     const s = this.next(now, start, reset, test);
     if (s !== this.state) {
+      if (this.state === "RUN") this.stop = now;
       Object.assign(this, { state: s, since: now, live: -1, proof: -1, blind: -1, unpowered: -1, on: -1 });
       this.level();
       if (s === "TEST") Object.assign(this, { passed: -1, rise: [-1, -1], took: [-1, -1], peak: [0, 0] });

@@ -57,6 +57,7 @@ struct davy {
     int64_t t_moved[2];               /* last time each sensor moved */
     int64_t t_live, t_proof, t_differ, t_blind, t_idle; /* start of each run of evidence, -1 for none */
     int64_t t_on;                     /* when the machine first drew current in this run, -1 for not yet */
+    int64_t t_stop;                   /* when Davy last left RUN, -1 for never */
     int64_t t_pressed;                /* the last time Start was pressed, counted or not */
     int64_t t_test, t_rise[2];        /* last gas test passed, and when each sensor noticed the gas. -1 for none */
     int peak[2], took[2];             /* the most each read in the test, and how long that took. -1 for not yet */

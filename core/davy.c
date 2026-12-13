@@ -5,7 +5,7 @@
 void davy_init(struct davy *d, int64_t now)
 {
     *d = (struct davy){ .t_read = now, .t_state = now, .t_moved = { now, now }, .t_pressed = now, .recorded = true, .kept = true, .coal = true,
-                        .t_live = -1, .t_proof = -1, .t_differ = -1, .t_blind = -1, .t_idle = -1, .t_on = -1, .t_test = -1,
+                        .t_live = -1, .t_proof = -1, .t_differ = -1, .t_blind = -1, .t_idle = -1, .t_on = -1, .t_stop = -1, .t_test = -1,
                         .heard = { { .at = -1 }, { .at = -1 }, { .at = -1 } } };
 }
 
@@ -101,7 +101,8 @@ void davy_reading(struct davy *d, int gas, int other, bool motor, int closed, in
     if (d->gas >= GAS_HIGH) lock(d, TRIP_HIGH, NO_FAULT);
     d->t_blind = since(blind, d->t_blind, at);
     d->t_differ = since(abs(gas - other) > GAS_DIFFER && d->state != TEST, d->t_differ, at);
-    d->t_live = since(motor && d->state != RUN, d->t_live, at);
+    /* Current measured before Davy stopped the machine is old news caught up after a freeze, not tampering. */
+    d->t_live = since(motor && d->state != RUN && at > d->t_stop, d->t_live, at);
     d->t_idle = since(d->state == RUN && !motor, d->t_idle, at);
     d->t_proof = since(checking(d) && closed == davy_permit(d->state) && !motor, d->t_proof, at);
 }
@@ -188,6 +189,7 @@ enum davy_state davy_tick(struct davy *d, int64_t now, bool start, bool reset, b
     if (start) { start = now - d->t_pressed >= PRESS_MS; d->t_pressed = now; }
     enum davy_state s = next(d, now, start, reset, test);
     if (s != d->state) {
+        if (d->state == RUN) d->t_stop = now;
         d->state = s;
         d->t_state = now;
         d->t_live = d->t_proof = d->t_blind = d->t_idle = d->t_on = -1;
