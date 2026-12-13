@@ -79,7 +79,10 @@ Davy treats cheating as a fault. A watchdog asks whether the software is alive. 
 | All programs, end to end | Working on QNX 8.0.5 (ARM, in QEMU) and on a Mac |
 | Security policy (cheats 4 and 7) | Working on QNX |
 | Gas, sensors and machine | Simulated in `src/rig.c`. No accuracy is claimed for any real sensor: none has been measured |
-| The coal rule | Experimental. Holds in the simulated mine; not shown in a real one |
+| The coal rule | Experimental. Holds in the simulated mine; not shown in a real one. Off with any other simulated sensors (`DAVY_SENSORS`), or with `DAVY_COAL=off` |
+| Locks kept across a reboot | Working: a crash-safe file. Not proof against root |
+| Record | A SHA-256 hash chain; `davy-record --check` finds a changed or missing line. Not proof against root |
+| Release build (`RELEASE=1`) | No demonstration mode: runs the machine only with the security policy |
 
 ## Try it
 
@@ -90,10 +93,11 @@ make
 ./davy.sh          # then open http://localhost:8077
 ```
 
-`davy.sh` prints the commands. First run the reference-gas check, or the machine will not start.
+`davy.sh` prints the commands. The first time, Davy has no saved locks, so it starts locked: an official resets it.
+Then run the reference-gas check, or the machine will not start.
 
 ```sh
-make test          # the safety logic, and the robot miner
+make test          # the safety logic, the robot miner, and the sensor experiment (build/coal)
 make cheat         # every cheat, end to end (a few minutes)
 ```
 
@@ -114,12 +118,13 @@ To cheat it yourself with buttons, open [web/index.html](web/index.html) in a br
 | Kill or freeze one sensor's program | Each sensor has its own. Davy says which one went quiet. Power off | `davy_hear()` in [core/davy.c](core/davy.c) |
 | Repeat, drop or forge a sensor's message | Every message is numbered, and QNX says who sent it. A wrong number locks it | `davy_hear()` in [core/davy.c](core/davy.c) |
 | Freeze or kill the safety program | Power needs a fresh permit. Silence means off | [src/power.c](src/power.c) |
-| Boot QNX without the security policy | Davy, the power gate and the breakers refuse to run the machine, unless whoever started Davy set `DAVY_UNGUARDED=1` for a demonstration | `port_allowed()` in [src/port_common.c](src/port_common.c) |
+| Boot QNX without the security policy | Davy, the power gate and the breakers refuse to run the machine, unless whoever started Davy set `DAVY_UNGUARDED=1` for a demonstration. A release build ignores that too | `port_allowed()` in [src/port_common.c](src/port_common.c) |
 | A rogue program orders the power on | The kernel refuses the connection | [policy/davy.secpol](policy/davy.secpol) |
 | Hack the start button, which *is* allowed to talk to Davy, and forge orders | Davy asks the kernel who sent each message | `welcome()` in [src/port_qnx.c](src/port_qnx.c) |
 | Hack the start button, and freeze Davy or fake what it reports | On QNX the button's program runs as another user, so the kernel refuses | [davy.sh](davy.sh) |
 | Restart it and hope | If it died with the machine running, it comes back locked | `davy_recover()` in [core/davy.c](core/davy.c) |
-| Say it never happened | Every stop is in the record, with the time. On QNX the crew's programs cannot touch it. No record, no power | [src/record.c](src/record.c) |
+| Say it never happened | Every stop is in the record, with the time, in a hash chain that shows a changed or missing line. On QNX the crew's programs cannot touch it. No record, no power |
+| Reboot to clear a lock | The locks are kept in a file and read back. A missing or damaged file locks too | [src/record.c](src/record.c) |
 
 ## How it works
 
@@ -146,6 +151,8 @@ flowchart LR
   PANEL -->|demo controls: gas, bag, bridge| RIG
   OFF["davy-ctl · official_t (804)<br/>reset, reference-gas check"] -->|reset, check| INT
   INT -.->|snapshot| REC["davy-record · record_t (802)<br/>the record"]
+  INT -->|locks, crash-safe| KEPT[("saved locks<br/>file, user 800 only")]
+  REC -->|hash-chained lines| LOG[("record file<br/>user 802 only")]
   REC -->|still writing| INT
   INT -.->|snapshot| VIEW["davy-view · view_t (801)<br/>read-only screen"]
   RIG -.->|snapshot| VIEW
@@ -168,6 +175,14 @@ flowchart LR
   keeps when it was done, what each sensor read and how long it took. It says "official", because Davy does not know the person's name.
 - **Cheating needs an official.** The crew may restart after ordinary gas. After cheating, broken equipment or very
   thick gas, it takes a reset and a new gas test. On QNX, the start button's program can do neither.
+- **Locks outlast a reboot.** The interlock keeps its locks in a file, written to a new file, synced, then renamed over
+  the old, so a power cut half way leaves the old one. After a reboot it reads them back. A missing, damaged or
+  unknown file means nobody knows what was locked, so Davy locks (`no_state`) until an official looks. If it cannot save
+  them, the machine stops. The last reference-gas check is not kept: QNX's clock restarts at boot, so after a reboot
+  the check must be done again.
+- **The record is a hash chain.** Each line carries a number and the first 16 hex digits of a SHA-256 over the line
+  before's and its own. `davy-record --check FILE` says whether it is whole and prints the last number and hash, for an
+  official to write down somewhere else. A recorder that starts on a broken record writes `BROKEN` into it.
 - **The screen cannot act.** It reads shared memory and nothing else. Kill it and the machine keeps running.
 - **Never half a snapshot.** Copying a struct out of shared memory is many reads, and a plain copy caught half of an update
   131,733 times in one test run. The screen, the record and a restarted interlock now copy whole snapshots, or know they
@@ -185,6 +200,8 @@ flowchart LR
 | Every cheat in `davy.sh` is caught, end to end, on QNX and on a Mac | Any real gas, sensor, breaker or machine |
 | The browser copy makes the same decisions as the C code, step for step | That the coal rule works in a real mine: the one mine dataset we tried says it does not, at fixed sensors |
 | No plan of up to three robot tricks keeps the machine cutting in gas for over ten seconds, over 50 seeds | Tamper resistance: bridging both breakers, replaying both sensors, and root all beat it |
+| The robot reaches every fault Davy can report, including a failed reference-gas check | Any robot trick against the saved locks or the record file: it models the logic, not the disk |
+| With simulated sensors other than the ideal ones, the coal rule locks honest shifts, and is switched off (`build/coal`) | How any real sensor behaves |
 
 ## What it cannot do
 
@@ -203,6 +220,8 @@ flowchart LR
   seconds for the rise, which suits the simulation. In the Polish mine it seems to have taken about ten minutes.
 - **False alarms.** A bottle that leaves the sensors reading under 0.25%, air that clears very quickly, or a start before it has finished clearing, also locks Davy.
 - **Destroying the record.** Someone with root access can delete it. The machine stops, but the old lines are gone.
+  Root can also rewrite it and its whole hash chain, since no secret key is kept, and a key on the same computer would
+  not stop root. Lines cut off the end show only against a number and hash written down elsewhere.
 - **A hacked screen running as root.** QNX's policy stops it freezing the recorder, writing to its memory or faking its
   "still writing" message, which Davy checks came from the recorder's own type. But typed or not, root can open files, so it
   could change or delete the record itself.
@@ -212,13 +231,18 @@ flowchart LR
   worn-out sensors pass. Gas so strong that a sensor reads over 110% fails the test. It also cannot see a sensor that is slow to notice the gas at all, only one that is slow after that.
 - **A sensor switched on in thick gas.** The 5% lock needs to see the gas rise, and such a sensor may never show it.
   The second sensor helps only if it is of another kind.
-- **Who presses reset.** On QNX only the official's program may send one, but nothing checks who runs it. The locks are kept in
-  memory, so rebooting clears them. It also clears the last gas test, so someone must do a new one.
+- **Who presses reset.** On QNX only the official's program may send one, but nothing checks who runs it.
+- **An old copy of the saved locks.** The file outlasts a reboot and a damaged one is caught, but root, or a program
+  running as the interlock's user, could put back an older good copy with fewer locks. A counter that only goes up,
+  kept in hardware, would catch that; software alone cannot. Deleting it only locks the machine until an official looks.
 - **Two truly separate sensors.** The programs are separate, but one simulated machine makes both readings and numbers them.
   Real sensors would number their own.
 - **Real sensors.** They [take 10 to 33 seconds to respond](https://cdc.gov/niosh/publications/numbered/2010-141.html), and
   two in different places differ honestly. Many show only 0.1% steps, so they can sit on one reading for minutes, which
   Davy would call stuck. Davy's three seconds and half a percent suit the simulation, and would need tuning on real ones.
+  `build/coal` shows it with simulated sensors: ones that show whole 0.1% steps are called stuck in every honest shift,
+  and ones as slow as IEC 60079-29-1 allows (90% in 30 s) make the coal rule lock every honest shift, and pass the
+  reference-gas check only just. They also trip on 2% about ten seconds after the gas gets there: the sensor's delay, not Davy's.
 - **A hacked sensor program.** Each sensor's program has its own user and type, so it cannot freeze Davy's other programs
   or change what they publish. It can still lie about its own gas. Davy notices one liar that disagrees with the other
   sensor, not two that agree.
@@ -227,8 +251,12 @@ flowchart LR
   rises that fast, but real gas can. Lowering it when the gas was low used to slip through too, until Davy also counted
   a drop to under 3/5 of the last reading as a fall.
 - **The interlock, the power gate and the machine share one user.** QNX refuses pulses between users, and they talk in
-  pulses, so if one of them were hacked it could freeze the others. Freezing the interlock or the machine turns the
-  power off (tested). Giving each its own user would make the interlock wait on the others.
+  pulses, so if one of them were hacked it could freeze the others, or write the interlock's saved locks (both tried
+  on QNX with the policy, as the machine's user: they work; the crew's user is refused). Freezing the interlock turns
+  the power off and locks it; freezing the power gate turns the power off until it thaws, without a lock. Splitting them would not buy much: each of the three already
+  decides the power on its own (the machine *is* the breakers here), so a hacked one could turn the power on without
+  touching the others. It would need either the broad right to pulse other users, or messages that make the
+  interlock wait on its senders.
 - **A root program that QNX has given no type.** The policy keeps every typed program, even as root, away from Davy's
   wires, signals and memory, though not its files. It does not hold back QNX's own services or its console. It cannot forge Davy's messages, but it can start a program *as* one of Davy's types, and then it
   can. A real product would give everything a type.
@@ -236,6 +264,7 @@ flowchart LR
   machine. To try Davy anyway, set `DAVY_UNGUARDED=1`, as `./davy.sh` does on a Mac, which has no policy. Then any program
   can order the power on, and Davy says so: the interlock prints a warning, the screen shows a red banner, and
   `davy-ctl status` reports `guarded=0`. This stops a policy that someone forgot to load, not root: root can set the variable too.
+  A release build (`make RELEASE=1`, or `RELEASE=1 qnx/run.sh`) has no demonstration mode at all: it ignores the variable.
 
 ## Run it on QNX
 

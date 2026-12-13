@@ -321,7 +321,8 @@ cheats() {
     check "and after a reboot the reference-gas check must be done again" state=LOCKED motor=0 tested=0
     if [ "$POLICY" ]; then
         got "the crew cannot change the saved locks" "$(on -T panel_t -u $PANEL sh -c "(true >> $STATE) 2>/dev/null || echo refused")" refused
-        got "nor delete them" "$(on -T panel_t -u $PANEL sh -c "rm -f $STATE 2>/dev/null; [ -f $STATE ] || echo deleted")" ""
+        on -T panel_t -u $PANEL sh -c "rm -f $STATE" 2>/dev/null
+        got "nor delete them" "$([ -f "$STATE" ] && echo kept)" kept # looked at as root: the crew cannot even see the file
     fi
 
     say "The record"
