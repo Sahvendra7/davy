@@ -30,7 +30,7 @@ if [ "$where" = qnx ]; then
     run checks-policy env POLICY=1 qnx/run.sh cheat
     run checks-policy-release env POLICY=1 RELEASE=1 qnx/run.sh cheat
 else
-    uname -a | clean > "$out/target.txt"
+    uname -srm | clean > "$out/target.txt" # no host name
     make -s all || exit 1
     run unit make test
     run checks sh davy.sh cheat
