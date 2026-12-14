@@ -119,13 +119,16 @@ rootcheck() { # threat B: a program running as root, but under a type that the p
         done
     done
     # What the policy does not stop, said every time, so that no one reads more into the passes above.
+    # A refusal below only means something if a program can run as visitor_t at all.
+    on -T visitor_t true 2>/dev/null; got "root can start a program as visitor_t, so the KNOWN lines below are measured" $? 0
     known() { if on -T visitor_t sh -c "$1" 2>/dev/null; then echo "KNOWN: root as visitor_t can still $2 (QNX allowed it)"
               else echo "KNOWN NO LONGER: root as visitor_t could not $2"; fi; }
     known "true 3>>'$STATE'" "open Davy's saved locks for writing: a damaged file locks the machine at the next start"
     known "true 3>>'$RECORD'" "open the record for writing: davy-record --check finds a changed line"
     known "true 3<>/dev/shmem/davy-interlock" "write the status Davy publishes for the screen (not what Davy decides on)"
     known ": > $BIN/.probe && rm $BIN/.probe" "write beside Davy's programs: they could be replaced before the next start"
-    echo "KNOWN: root with no type (the login shell, QNX's own services): $($BIN/davy-probe connect | tail -n 3 | tr '\n' ' ')$($BIN/davy-probe become interlock_t | tail -n 1)"
+    me=$(pidin -F %_ -p $$ | tail -n 1 | tr -d ' '); [ "$me" = - ] && me="no type (the login shell, QNX's own services)" || me="$me (this login)"
+    echo "KNOWN: root with $me: $($BIN/davy-probe connect | tail -n 3 | tr '\n' ' ')$($BIN/davy-probe become interlock_t | tail -n 1)"
 }
 
 cheats() {

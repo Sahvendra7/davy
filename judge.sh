@@ -7,6 +7,10 @@
 # ./judge.sh security   on QNX in QEMU: loads the policy, then asks QNX itself which program may reach which, as root
 #                   under each of Davy's types, and shows what the policy does not stop. Writes SECURITY_SCORECARD.md.
 #                   Run it last, or after a fresh boot: the policy it loads stays until a reboot.
+# [IMAGE=DIR] ./judge.sh system   on the QNX that qnx/system-image.sh built, where every QNX service runs under its own
+#                   type and the policy loads from the boot image: Davy's security checks and its checks with the policy
+#                   (demonstration and release), then qnx/system-check.sh: each service's type, user and work, and what
+#                   root over ssh, qnxuser over ssh and root on the console can reach. Writes SYSTEM_SCORECARD.md.
 # Each run's full output goes to evidence/<date>-<commit>-<mac|qnx|security>/, with SCORECARD.md: what passed, and the times.
 cd "$(dirname "$0")" || exit 1
 where=${1:-mac}
@@ -49,6 +53,33 @@ if [ "$where" = security ]; then
         echo; echo "The privileged abilities each type holds under the loaded policy (\`secpol -f capability\`) are in policy.txt."
     } > "$out/SECURITY_SCORECARD.md"
     echo; cat "$out/SECURITY_SCORECARD.md"
+    ! grep -q '^FAIL' "$out"/*.txt
+    exit
+fi
+
+if [ "$where" = system ]; then
+    qnx/ssh.sh 'secpol -Q' 2>/dev/null | grep -q immutable || { echo "Boot the image qnx/system-image.sh built: its policy loads at boot"; exit 1; }
+    qnx/ssh.sh 'uname -a; secpol -Q | head -1' | clean > "$out/target.txt"
+    run security env POLICY=1 qnx/run.sh security
+    run checks-policy env POLICY=1 qnx/run.sh cheat
+    run checks-policy-release env POLICY=1 RELEASE=1 qnx/run.sh cheat
+    run system qnx/system-check.sh
+    {
+        echo "# Davy system scorecard: commit $commit, $(date -u '+%Y-%m-%d %H:%M UTC')"
+        echo; echo "From QNX 8.0 itself, in QEMU, booted from the image \`qnx/system-image.sh\` built: every QNX service under its"
+        echo "own security type and user, and the policy (policy/davy.secpol + policy/system.secpol) loaded from the boot image."
+        echo; echo '```'; cat "$out/target.txt"; echo '```'
+        echo; echo "| Run | Passed | Failed |"; echo "|---|---:|---:|"
+        for f in security checks-policy checks-policy-release system; do
+            echo "| $f | $(grep -c '^PASS' "$out/$f.txt") | $(grep -c '^FAIL' "$out/$f.txt") |"
+        done
+        echo; grep '^NO TYPE\|^AS ROOT' "$out/system.txt" | sed 's/^/- /'
+        echo; echo "## System checks"; echo; grep -e '^PASS' -e '^FAIL' "$out/system.txt" | sed 's/^/- /'
+        echo; echo "## Measured, and what is still open"; echo
+        grep -h '^KNOWN\|^MEASURED' "$out/system.txt" "$out/security.txt" | sed 's/^/- /'
+        f=$(grep -h '^FAIL' "$out"/*.txt); [ "$f" ] && { echo; echo "## Failed"; echo; echo "$f" | sed 's/^/- /'; }
+    } > "$out/SYSTEM_SCORECARD.md"
+    echo; cat "$out/SYSTEM_SCORECARD.md"
     ! grep -q '^FAIL' "$out"/*.txt
     exit
 fi
