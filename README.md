@@ -14,6 +14,8 @@
 > python3 -m http.server 8078 -d web      # open http://localhost:8078 for the 3D demo
 > ```
 
+[![Davy's 3D mine demo: a coal-cutting machine in a simulated heading, with the cheats on the left and Davy's live state on the right](docs/hero.png)](https://sahvendra7.github.io/davy/)
+
 > **Simulation.** Davy runs on QNX 8.0.5 (ARM, in QEMU) and on a Mac, against a simulated machine with two simulated gas
 > sensors. It has no physical methane sensor, drives no real machine, is not certified, and must never be used in a mine.
 
@@ -237,7 +239,7 @@ flowchart LR
 | Every cheat in `davy.sh` is caught, end to end, on QNX and on a Mac | Any real gas, sensor, breaker or machine |
 | The browser copy makes the same decisions as the C code, step for step | That the coal rule works in a real mine: the one mine dataset we tried says it does not, at fixed sensors |
 | No plan of up to three robot tricks keeps the machine cutting in gas for over ten seconds, over 50 seeds | Tamper resistance: bridging both breakers, replaying both sensors, and root all beat it |
-| Gas over 2% opens the breakers within 310 ms on QNX in QEMU, also with busy programs below Davy's priority: worst 205 ms in 48 trips ([evidence/](evidence/)) | Reaction time on hardware: QEMU's is guest time |
+| Gas over 2% opens the breakers within 310 ms on QNX in QEMU, also with busy programs below Davy's priority: worst 207 ms in 48 trips ([evidence/2026-12-13-1d90cf6-qnx](evidence/2026-12-13-1d90cf6-qnx/SCORECARD.md)) | Reaction time on hardware: QEMU's is guest time |
 | As root under any of Davy's types, a program reaches only its own wires, and cannot change type, signal Davy or change user, even after asking for `able_priv` (`./judge.sh security`: 26 checks; `./davy.sh cheat` with the policy runs the same 18 wiring and escalation checks) | Root with no type: QNX's own services and the login shell. They can do all of it |
 | The robot reaches every fault Davy can report, including a failed reference-gas check | Any robot trick against the saved locks or the record file: it models the logic, not the disk |
 | With simulated sensors other than the ideal ones, the coal rule locks honest shifts, and is switched off (`build/coal`) | How any real sensor behaves |
