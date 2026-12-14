@@ -1,0 +1,2 @@
+QNX davy 8.0.0 2026/06/05-16:21:14EDT QEMU_virt aarch64le
+policy id:8a50d812 (immutable)

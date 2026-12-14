@@ -1,0 +1,83 @@
+---> Loading security policy
+---> Starting slogger2
+---> Starting PCI Services
+---> Starting fsevmgr
+# ---> Starting devb
+---> Mounting file systems
+Path=0 - 
+ target=0 lun=0     Direct-Access(0) - VIRTIO  Rev: 
+---> Mounting file systems
+---> Starting Networking
+---> Starting sshd
+---> Starting misc
+
+To exit QEMU, type <ctrl>a x
+
+Process count:21
+Startup complete
+QNX davy 8.0.0 2026/06/05-16:21:14EDT QEMU_virt aarch64le
+
+# echo C$((190612745))B; id -u; pidin -F %_ -p $$ | tail -n 1 | tr -d " "; echo C$((190612745))E
+C190612745B
+0
+console_t
+C190612745E
+# 
+# echo C$((366531247))B; /data/davy/build/qnx/davy-probe connect; /data/davy/build/qnx/davy-probe gain 60416025; echo C$((366531247))E
+C366531247B
+probe: uid 0, type id 39
+connect davy-power: refused (Operation not permitted)
+connect davy-interlock: refused (Operation not permitted)
+connect davy-rig: refused (Operation not permitted)
+probe: uid 0, type id 39
+gain settypeid: QNX answered EOK
+gain able_priv: QNX answered EOK
+gain channel_connect: QNX answered EOK
+gain signal: QNX answered EOK
+gain setuid: QNX answered EOK
+then connect davy-power: refused (Operation not permitted)
+then become interlock_t: refused (Operation not permitted)
+then signal Davy: refused (Operation not permitted)
+then become user 800: refused (Operation not permitted)
+C366531247E
+# 
+# echo C$((4561658))B; on -T interlock_t true 2>/dev/null; echo $?; echo C$((4561658))E
+C4561658B
+1
+C4561658E
+# 
+# echo C$((1045116500))B; on -u 800:800 true 2>/dev/null; echo $?; echo C$((1045116500))E
+C1045116500B
+1
+C1045116500E
+# 
+# echo C$((1681125944))B; kill -STOP 60416025 2>/dev/null; echo $?; echo C$((1681125944))E
+C1681125944B
+1
+C1681125944E
+# 
+# echo C$((542516981))B; /proc/boot/secpolpush >/dev/null 2>&1; echo $?; echo C$((542516981))E
+C542516981B
+1
+C542516981E
+# 
+# echo C$((3225816113))B; if (true 3>>/data/davy/build/state/interlock.state) 2>/dev/null; then echo can; else echo cannot; fi; echo C$((3225816113))E
+C3225816113B
+can
+C3225816113E
+# 
+# echo C$((857629605))B; if (true 3>>/data/davy/build/record/record.txt) 2>/dev/null; then echo can; else echo cannot; fi; echo C$((857629605))E
+C857629605B
+can
+C857629605E
+# 
+# echo C$((167538980))B; if (true 3<>/dev/shmem/davy-interlock) 2>/dev/null; then echo can; else echo cannot; fi; echo C$((167538980))E
+C167538980B
+can
+C167538980E
+# 
+# echo C$((99106762))B; if (true > /data/davy/build/qnx/.x && rm /data/davy/build/qnx/.x) 2>/dev/null; then echo can; else echo cannot; fi; echo C$((99106762))E
+C99106762B
+can
+C99106762E
+# 

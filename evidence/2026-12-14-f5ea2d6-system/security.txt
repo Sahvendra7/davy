@@ -1,0 +1,58 @@
+rig: simulated sensors: ideal
+interlock: the saved locks in /data/davy/build/state/interlock.state are missing or damaged, so an official must look
+interlock: experimental coal rule on (simulated mine only)
+interlock: LOCKED
+interlock: LOCKED -> TRIP_FAULT no_state
+POLICY policy id:8a50d812 (immutable)
+PASS: a policy is loaded, and nothing can change it until a reboot
+PROCESS davy-record 802 
+PASS: exactly one davy-record, as user 802
+PROCESS davy-power 800 
+PASS: exactly one davy-power, as user 800
+PROCESS davy-sensor1 805 
+PASS: exactly one davy-sensor1, as user 805
+PROCESS davy-sensor2 806 
+PASS: exactly one davy-sensor2, as user 806
+PROCESS davy-rig 800 
+PASS: exactly one davy-rig, as user 800
+PROCESS davy-interlock 800 
+PASS: exactly one davy-interlock, as user 800
+PROCESS davy-view 801 
+PASS: exactly one davy-view, as user 801
+MATRIX interlock_t power
+PASS: root as interlock_t reaches power and nothing else
+MATRIX rig_t interlock
+PASS: root as rig_t reaches interlock and nothing else
+MATRIX sensor1_t interlock,rig
+PASS: root as sensor1_t reaches interlock,rig and nothing else
+MATRIX sensor2_t interlock,rig
+PASS: root as sensor2_t reaches interlock,rig and nothing else
+MATRIX panel_t interlock,rig
+PASS: root as panel_t reaches interlock,rig and nothing else
+MATRIX official_t interlock
+PASS: root as official_t reaches interlock and nothing else
+MATRIX record_t interlock
+PASS: root as record_t reaches interlock and nothing else
+MATRIX power_t rig
+PASS: root as power_t reaches rig and nothing else
+MATRIX view_t nothing
+PASS: root as view_t reaches none of the Davy programs
+MATRIX visitor_t nothing
+PASS: root as visitor_t reaches none of the Davy programs
+PASS: root as visitor_t, even after asking for able_priv, cannot connect davy-power
+PASS: root as visitor_t, even after asking for able_priv, cannot become interlock_t
+PASS: root as visitor_t, even after asking for able_priv, cannot signal Davy
+PASS: root as visitor_t, even after asking for able_priv, cannot become user 800
+PASS: root as view_t, even after asking for able_priv, cannot connect davy-power
+PASS: root as view_t, even after asking for able_priv, cannot become interlock_t
+PASS: root as view_t, even after asking for able_priv, cannot signal Davy
+PASS: root as view_t, even after asking for able_priv, cannot become user 800
+PASS: root can start a program as visitor_t, so the KNOWN lines below are measured
+KNOWN NO LONGER: root as visitor_t could not open Davy's saved locks for writing: a damaged file locks the machine at the next start
+KNOWN NO LONGER: root as visitor_t could not open the record for writing: davy-record --check finds a changed line
+KNOWN: root as visitor_t can still write the status Davy publishes for the screen (not what Davy decides on) (QNX allowed it)
+KNOWN NO LONGER: root as visitor_t could not write beside Davy's programs: they could be replaced before the next start
+KNOWN: root with user_root_t (this login): connect davy-power: refused (Operation not permitted) connect davy-interlock: refused (Operation not permitted) connect davy-rig: refused (Operation not permitted) become interlock_t: allowed
+
+All checks passed.
+exit 0

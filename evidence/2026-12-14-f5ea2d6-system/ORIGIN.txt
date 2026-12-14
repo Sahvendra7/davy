@@ -1,0 +1,3 @@
+source: f5ea2d6 (+ uncommitted: )
+created: 2026-12-14T07:50:39Z
+note: FINAL: secure image from clean commit f5ea2d6
