@@ -39,10 +39,8 @@ type console_t;        # the serial console: root, but under this type
 
 # QNX abilities that services and logins ask for by name. The disk's are root's by default, as QNX generated them:
 # the boot script mounts the disks as root before any type exists (a first try without that did not boot).
-# dup is everyone's, as it is with no declaration: QNX generated "root" only because only root used it while it
-# watched, and a shell that cannot dup cannot redirect ("sh: too many files open in shell").
 # The network's and chown are given only to the types named below.
-ability iofunc/dup allow { root nonroot };
+ability iofunc/dup allow { root };
 ability vfs/mount-blk allow { root };
 ability vfs/pregrow allow { root };
 ability vfs/relearn allow { root };

@@ -285,7 +285,8 @@ cheats() {
         done
         for n in interlock rig; do # the record no longer publishes anything: see the screen's forged heartbeat below
             $crew sh -c "true 3<>/dev/shmem/davy-$n" 2>/dev/null; got "nor change what davy-$n reports" $? 1
-            got "nor delete it" "$($crew sh -c "rm -f /dev/shmem/davy-$n 2>/dev/null || echo refused")" refused
+            # 2>/dev/null outside: inside, a typed shell would have to dup a pipe, and the policy gives Davy's types no pipe
+            got "nor delete it" "$($crew sh -c "rm -f /dev/shmem/davy-$n || echo refused" 2>/dev/null)" refused
         done
         check "and the machine never noticed" state=RUN why=none motor=1
         ready; ctl gas 300; until_is state=TRIP_GAS
@@ -364,7 +365,7 @@ cheats() {
     official reset; sleep 1; ctl start; sleep 3
     check "and after a reboot the reference-gas check must be done again" state=LOCKED motor=0 tested=0
     if [ "$POLICY" ]; then
-        got "the crew cannot change the saved locks" "$(on -T panel_t -u $PANEL sh -c "(true >> $STATE) 2>/dev/null || echo refused")" refused
+        got "the crew cannot change the saved locks" "$(on -T panel_t -u $PANEL sh -c "(true >> $STATE) || echo refused" 2>/dev/null)" refused
         on -T panel_t -u $PANEL sh -c "rm -f $STATE" 2>/dev/null
         got "nor delete them" "$([ -f "$STATE" ] && echo kept)" kept # looked at as root: the crew cannot even see the file
     fi
@@ -424,8 +425,8 @@ cheats() {
     rm -f "$RECORD.new"
     if [ "$POLICY" ]; then
         crew="on -T panel_t -u $PANEL sh -c"
-        got "the crew cannot add to it" "$($crew "(true >> $RECORD) 2>/dev/null || echo refused")" refused
-        got "nor delete it" "$($crew "rm -f $RECORD 2>/dev/null || echo refused")" refused
+        got "the crew cannot add to it" "$($crew "(true >> $RECORD) || echo refused" 2>/dev/null)" refused
+        got "nor delete it" "$($crew "rm -f $RECORD || echo refused" 2>/dev/null)" refused
     fi
     ready; sig record KILL; sleep 5; ctl start; sleep 2
     check "no record, no power" state=TRIP_FAULT why=no_record motor=0
