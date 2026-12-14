@@ -72,7 +72,7 @@ known() { # $1 who, $2 shell test, $3 what: said every run, whichever way it goe
     if [ "$r" = can ]; then echo "KNOWN: $4 can still $3"; else echo "MEASURED: $4 cannot $3"; fi
 }
 for f in "true 3>>/data/davy/build/state/interlock.state:write Davy's saved locks" "true 3>>/data/davy/build/record/record.txt:write the record" \
-         "true 3<>/dev/shmem/davy-interlock:write the status Davy publishes for the screen" ": > $B/.x && rm $B/.x:write beside Davy's programs"; do
+         "true 3<>/dev/shmem/davy-interlock:write the status Davy publishes for the screen" "true > $B/.x && rm $B/.x:write beside Davy's programs"; do
     t=${f%%:*} what=${f#*:}
     r=$(admin "if ($t) 2>/dev/null; then echo can; else echo cannot; fi" | tail -n 1); got "qnxuser cannot $what" "$r" cannot
     known con "$t" "$what" "console root"
