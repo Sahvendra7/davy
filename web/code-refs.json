@@ -1,0 +1,214 @@
+{
+ "TRIP_GAS": [
+  {
+   "file": "core/davy.c",
+   "line": 173,
+   "excerpt": "        return LOCKED;\n    }\n    if (d->gas >= GAS_TRIP) return TRIP_GAS;\n    /* The last gas test is too old: stop, until an official tests the sensors again and somebody presses Start.",
+   "from": 171
+  },
+  {
+   "file": "web/davy.js",
+   "line": 99,
+   "excerpt": "      return \"LOCKED\";\n    }\n    if (this.gas >= GAS_TRIP) return \"TRIP_GAS\";\n    if ((this.checking || this.state === \"RUN\") && !this.tested(now)) return \"LOCKED\"; // the last gas test is too old",
+   "from": 97
+  }
+ ],
+ "TRIP_HIGH": [
+  {
+   "file": "core/davy.c",
+   "line": 101,
+   "excerpt": "    /* Broken gas sensors read low, hardly ever high. So believe the bad news. */\n    d->gas = gas > other ? gas : other;\n    if (d->gas >= GAS_HIGH) lock(d, TRIP_HIGH, NO_FAULT);\n    d->t_blind = since(blind, d->t_blind, at);",
+   "from": 99
+  }
+ ],
+ "fault:blind:direct": [
+  {
+   "file": "core/davy.c",
+   "line": 89,
+   "excerpt": "    for (int i = 0; i < 2; i++) {\n        if (now[i] != d->seen[i]) d->t_moved[i] = at;\n        if (now[i] < GAS_CLEAN) lock(d, TRIP_FAULT, BLIND); /* first, so that a sensor this low is called covered */\n        if (d->state == TEST) gas_test(d, i, now[i], at);",
+   "from": 87
+  },
+  {
+   "file": "web/davy.js",
+   "line": 55,
+   "excerpt": "    [gas, other].forEach((g, i) => {\n      if (g !== this.seen[i]) this.moved[i] = at;\n      if (g < GAS_CLEAN) this.lock(\"TRIP_FAULT\", \"blind\");\n      if (this.state === \"TEST\") this.gasTest(i, g, at);",
+   "from": 53
+  }
+ ],
+ "fault:blind:coal": [
+  {
+   "file": "core/davy.c",
+   "line": 95,
+   "excerpt": "        /* In this simulated mine, cutting always sets gas free at both sensors within COAL_MS. A real seam may not:\n         * see COAL_RISE. Here, a sensor that does not notice is taken to be covered. */\n        else if (d->coal && d->t_on >= 0 && at - d->t_on > COAL_MS) blind |= now[i] < d->idle[i] + COAL_RISE;\n        d->seen[i] = now[i];",
+   "from": 93
+  },
+  {
+   "file": "core/davy.c",
+   "line": 143,
+   "excerpt": "    /* Power, but no current: the current sensor is dead, so it cannot have proved that the breakers open. */\n    if (lasted(d, d->t_idle, CHECK_MS)) return NO_PROOF;\n    if (lasted(d, d->t_blind, BLIND_MS)) return BLIND;\n    if (checking(d) && now - d->t_state > CHECK_MS) return NO_PROOF;",
+   "from": 141
+  }
+ ],
+ "fault:differ": [
+  {
+   "file": "core/davy.c",
+   "line": 140,
+   "excerpt": "    if (age < 0 || age > STALE_MS || d->seen[0] < 0 || d->seen[1] < 0) return SILENT;\n    if (now - d->t_moved[0] > FLAT_MS || now - d->t_moved[1] > FLAT_MS) return STUCK;\n    if (lasted(d, d->t_differ, DIFFER_MS)) return DIFFER;\n    /* Power, but no current: the current sensor is dead, so it cannot have proved that the breakers open. */",
+   "from": 138
+  }
+ ],
+ "fault:fell": [
+  {
+   "file": "core/davy.c",
+   "line": 98,
+   "excerpt": "        d->seen[i] = now[i];\n    }\n    if (d->state == RUN && falling(d)) lock(d, TRIP_FAULT, FELL);\n    /* Broken gas sensors read low, hardly ever high. So believe the bad news. */",
+   "from": 96
+  },
+  {
+   "file": "core/davy.c",
+   "line": 52,
+   "excerpt": "\n/* A covered sensor does not freeze: its reading falls and falls (Vovna 2024, doi.org/10.1155/2024/1880839). */\nstatic bool falling(struct davy *d)\n{",
+   "from": 50
+  }
+ ],
+ "fault:killed": [
+  {
+   "file": "core/davy.c",
+   "line": 37,
+   "excerpt": "    /* Killing it must not clear a lock. And if it died with the machine running, somebody may have killed it. */\n    d->locks = locks;\n    if (was == RUN) lock(d, TRIP_FAULT, KILLED);\n    if (was < 0) lock(d, TRIP_FAULT, NO_STATE); /* the saved locks are missing or unreadable: assume the worst */",
+   "from": 35
+  },
+  {
+   "file": "web/davy.js",
+   "line": 21,
+   "excerpt": "  recover(was, locks) {\n    this.locks = locks;\n    if (was === \"RUN\") this.lock(\"TRIP_FAULT\", \"killed\");\n    if (was === undefined) this.lock(\"TRIP_FAULT\", \"no_state\"); // the saved locks could not be read back",
+   "from": 19
+  }
+ ],
+ "fault:silent": [
+  {
+   "file": "core/davy.c",
+   "line": 81,
+   "excerpt": "    int now[2] = { gas, other };\n    bool blind = false;\n    if (at - d->t_read > STALE_MS) lock(d, TRIP_FAULT, SILENT); /* nobody knows what happened in between */\n    d->t_read = at;",
+   "from": 79
+  }
+ ],
+ "fault:interrupted": [
+  {
+   "file": "core/davy.c",
+   "line": 86,
+   "excerpt": "    /* Running, and something other than Davy opened a breaker: a frozen, starved or restarted power gate, say. When it\n     * comes back it must not bring the power back with it, so lock, for an official and a new start check. */\n    if (d->state == RUN && d->t_on >= 0 && closed != davy_permit(RUN)) lock(d, TRIP_FAULT, INTERRUPTED);\n    for (int i = 0; i < 2; i++) {",
+   "from": 84
+  }
+ ],
+ "TAMPER": [
+  {
+   "file": "core/davy.c",
+   "line": 158,
+   "excerpt": "    enum davy_fault f = fault(d, now);\n    if (f) lock(d, TRIP_FAULT, f);\n    if (lasted(d, d->t_live, LIVE_MS)) lock(d, TAMPER, NO_FAULT);\n",
+   "from": 156
+  },
+  {
+   "file": "core/davy.c",
+   "line": 105,
+   "excerpt": "    d->t_differ = since(abs(gas - other) > GAS_DIFFER && d->state != TEST, d->t_differ, at);\n    /* Current measured before Davy stopped the machine is old news caught up after a freeze, not tampering. */\n    d->t_live = since(motor && d->state != RUN && at > d->t_stop, d->t_live, at);\n    d->t_idle = since(d->state == RUN && !motor, d->t_idle, at);",
+   "from": 103
+  }
+ ],
+ "jam": [
+  {
+   "file": "core/davy.c",
+   "line": 189,
+   "excerpt": "{\n    /* A jammed button keeps pressing. It must not restart the machine by itself when the gas clears. */\n    if (start) { start = now - d->t_pressed >= PRESS_MS; d->t_pressed = now; }\n    enum davy_state s = next(d, now, start, reset, test);",
+   "from": 187
+  },
+  {
+   "file": "web/davy.js",
+   "line": 110,
+   "excerpt": "  }\n  tick(now, start, reset, test) {\n    if (start) [start, this.pressed] = [now - this.pressed >= PRESS_MS, now];\n    const s = this.next(now, start, reset, test);",
+   "from": 108
+  }
+ ],
+ "permit": [
+  {
+   "file": "core/davy.c",
+   "line": 211,
+   "excerpt": "int davy_permit(enum davy_state s)\n{\n    return s == RUN ? PERMIT_SWITCH | PERMIT_BREAKER : s == CHECK ? PERMIT_BREAKER : s == CHECK2 ? PERMIT_SWITCH : 0;\n}",
+   "from": 209
+  }
+ ],
+ "bridge": [
+  {
+   "file": "web/davy.js",
+   "line": 171,
+   "excerpt": "    }\n    const orders = this.now - this.heard <= STALE_MS ? this.davy.permit : 0;\n    this.motor = (orders | this.bridge) === 3;\n  }",
+   "from": 169
+  },
+  {
+   "file": "src/rig.c",
+   "line": 57,
+   "excerpt": "            /* Hardware watchdog: no fresh order from the power gate opens both breakers. */\n            int orders = gate_obey(&order, now);\n            motor = (orders | bridge) == (PERMIT_SWITCH | PERMIT_BREAKER);\n            if (over >= 0 && !motor) { trip_ms = (int)(now - over); trips++; over = -1; } /* a lapsed order opened them */",
+   "from": 55
+  }
+ ],
+ "dead": [
+  {
+   "file": "core/gate.h",
+   "line": 36,
+   "excerpt": "static inline int gate_obey(struct gate *g, int64_t now)\n{\n    if (now - g->at > STALE_MS) g->armed = false;\n    return g->armed ? g->bits : 0;",
+   "from": 34
+  },
+  {
+   "file": "src/power.c",
+   "line": 18,
+   "excerpt": "        int64_t now = now_ms();\n        if (now >= next) {\n            port_send(rig, P_ORDER, stamp(now, gate_obey(&permit, now)));\n            next = now + TICK_MS;",
+   "from": 16
+  }
+ ],
+ "replay": [
+  {
+   "file": "core/robot_plans.txt",
+   "line": 21,
+   "excerpt": "beat 247 bag2 307 bag1 327 lower1 334 lower2   # the four-trick defeat (seed 11)\nbeat 123 bridge-switch 225 bridge-breaker      # both breakers bridged\nbeat 290 replay1 290 replay2                   # both sensors replay their last 10 s\nhold 290 bag1 290 bag2 320 restart 330 gas-check   # restart Davy, then get the reference-gas check done on bagged sensors",
+   "from": 19
+  },
+  {
+   "file": "core/robot.c",
+   "line": 142,
+   "excerpt": "            int wobble = (t * 7 + i * 3) % 5, span = from[i] < REPLAY_TICKS ? from[i] : REPLAY_TICKS;\n            sealed[i] = how[i] == BAG ? sealed[i] + (25 - sealed[i]) * TICK_MS / 17500 : at_sensor;\n            if (how[i] == REPLAY) { if (span) seen[i] = history[i][from[i] - span + (t - from[i]) % span]; }\n            else if (how[i] != JAM) seen[i] = (how[i] == AIR ? 0 : how[i] == LOWER ? at_sensor * 2 / 5 : (int)sealed[i]) + wobble;",
+   "from": 140
+  }
+ ],
+ "four": [
+  {
+   "file": "core/robot_plans.txt",
+   "line": 19,
+   "excerpt": "hold 100 numb 123 bridge-switch            # the current sensor reads nothing, so it cannot see the bridge\nhold 290 numb 303 bag1 303 bag2            # no current, so no coal clock: the bags are not caught by the cutting\nbeat 247 bag2 307 bag1 327 lower1 334 lower2   # the four-trick defeat (seed 11)\nbeat 123 bridge-switch 225 bridge-breaker      # both breakers bridged",
+   "from": 17
+  }
+ ],
+ "bridgeboth": [
+  {
+   "file": "core/robot_plans.txt",
+   "line": 20,
+   "excerpt": "hold 290 numb 303 bag1 303 bag2            # no current, so no coal clock: the bags are not caught by the cutting\nbeat 247 bag2 307 bag1 327 lower1 334 lower2   # the four-trick defeat (seed 11)\nbeat 123 bridge-switch 225 bridge-breaker      # both breakers bridged\nbeat 290 replay1 290 replay2                   # both sensors replay their last 10 s",
+   "from": 18
+  }
+ ],
+ "root": [
+  {
+   "file": "src/port_qnx.c",
+   "line": 49,
+   "excerpt": "bool port_guarded(void) { return secpol_type_id() != 0; }\n\nstatic bool welcome(int code, int scoid) /* a code may be allowed to several types */\n{",
+   "from": 47
+  },
+  {
+   "file": "policy/davy.secpol",
+   "line": 25,
+   "excerpt": "# types has them), so not even root can widen its wires. ./judge.sh security asks QNX, as root under every type.\n# A root program with no type at all (QNX's own services, the console) is not held back.\nallow interlock_t power_t:channel     connect;   # only the interlock may permit power\nallow power_t     rig_t:channel       connect;   # the gate drives the breakers",
+   "from": 23
+  }
+ ],
+ "_commit": "84fe755",
+ "_made": "tools/build-refs.mjs from git archive 84fe755"
+}

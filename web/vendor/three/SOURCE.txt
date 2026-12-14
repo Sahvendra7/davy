@@ -1,0 +1,1 @@
+three.js r169 (npm three@0.169.0, sha512 Ed906MA3...qUv0w== verified 14 Dec 2026), MIT licence in LICENSE. Only the files the demo imports.

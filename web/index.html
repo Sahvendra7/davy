@@ -1,275 +1,155 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Davy: the mine gas monitor with no off switch</title>
-<style>
-  :root {
-    --on: #f2c14e; --on-ink: #1d1a0e; --off: #34444d; --off-ink: #eef3f4;
-    --danger: #bf2f1c; --danger-ink: #fff; --seam: #18232a; --brass: #a67c37; --cap: #62b6ff;
-  }
-  * { box-sizing: border-box; margin: 0; }
-  body { min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto; background: var(--seam); color: var(--off-ink);
-         font: 18px/1.45 "Avenir Next", "Segoe UI", system-ui, sans-serif; }
-  h1, h2 { font-family: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif; font-weight: 800; line-height: .95; }
-  header { padding: 22px 32px 18px; }
-  h1 { font-size: 30px; line-height: 1.1; }
-
-  main { display: grid; grid-template-columns: 1fr 300px 1fr; min-height: 440px; }
-  .machine { padding: 40px 32px 24px; display: flex; flex-direction: column; gap: 18px;
-             background: var(--off); color: var(--off-ink); }
-  .machine.on { background: var(--on); color: var(--on-ink); }
-  .machine.danger { background: var(--danger); color: var(--danger-ink); }
-  .machine h2 { font-size: clamp(52px, 7vw, 116px); order: 1; }
-  .machine .who { font-size: 20px; font-weight: 600; }
-  .machine .why { order: 2; max-width: 34ch; min-height: 2.9em; font-size: 20px; }
-
-  #lamp { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px 0; }
-  #lamp svg { height: min(44vh, 400px); }
-  #gas { font: 800 44px/1 "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", sans-serif; margin-top: 12px; }
-  #flame, #cap { transform-box: fill-box; transform-origin: 50% 100%; }
-  #cap { transform: scaleY(.1); }
-  @media (prefers-reduced-motion: no-preference) {
-    #flame { animation: flicker 1.7s ease-in-out infinite; }
-    @keyframes flicker { 30% { transform: scale(.94, 1.05); } 60% { transform: scale(1.03, .96); } }
-  }
-
-  footer { padding: 20px 32px 26px; display: grid; gap: 14px; }
-  #record { order: 3; margin-top: auto; font-size: 16px; }
-  #said { min-height: 1.45em; font-weight: 600; }
-  #sim { font: 700 14px/1 system-ui, sans-serif; letter-spacing: .06em; padding: 7px 32px; background: #0b1114; color: #f2c14e; }
-  #readings { order: 2; font-size: 16px; font-variant-numeric: tabular-nums; }
-  details { font-size: 15px; color: #b9c7ce; max-width: 90ch; }
-  details summary { cursor: pointer; font-weight: 600; color: var(--off-ink); }
-  details ul { margin: 6px 0 0 1.2em; }
-  #unguarded { font-weight: 700; padding: 0.4em 0.8em; background: var(--danger); color: var(--danger-ink); }
-  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .row > span { width: 5em; }
-  button { font: inherit; font-weight: 600; padding: 9px 16px; border: 2px solid #8398a3; border-radius: 4px; background: none;
-           color: inherit; cursor: pointer; }
-  button:hover:not(:disabled) { background: var(--off); }
-  button:focus-visible { outline: 3px solid var(--cap); outline-offset: 2px; }
-  button:disabled { opacity: .4; cursor: default; }
-  #log { list-style: none; padding: 0; min-height: 5.8em; font-variant-numeric: tabular-nums; }
-  #log time { margin-right: .8em; }
-  small { font-size: 15px; color: #b9c7ce; max-width: 90ch; }
-  [hidden] { display: none !important; }
-
-  @media (max-width: 800px) {
-    main { grid-template-columns: 1fr 1fr; column-gap: 4px; min-height: 0; }
-    #lamp { grid-column: 1 / -1; grid-row: 1; flex-direction: row; gap: 20px; padding: 0 0 14px; }
-    #lamp svg { height: 120px; }
-    .machine { padding: 20px 16px; gap: 10px; }
-    .machine h2 { font-size: clamp(34px, 10vw, 52px); }
-    .machine .why { font-size: 16px; }
-    #log { min-height: 0; }
-    #log li:nth-child(n+3) { display: none; }
-    header, footer { padding-inline: 16px; }
-    .row > span { width: 100%; }
-  }
-</style>
-
-<p id="sim" role="note">SIMULATION — NOT CONNECTED TO PHYSICAL METHANE SENSORS. The machine, the gas and both sensors are simulated.</p>
-<header><h1>One mine, two gas monitors. <span id="invite">Try to cheat them.</span></h1></header>
-
-<main>
-  <section class="machine" id="simple">
-    <p class="who">Simple monitor</p><h2></h2><p class="why"></p>
-  </section>
-
-  <div id="lamp">
-    <svg viewBox="0 0 160 380" role="img" aria-label="A miner's lamp. The blue cap on its flame grows with methane.">
-      <path d="M80 4a13 13 0 1 1-.1 0M80 30v16" fill="none" stroke="#a67c37" stroke-width="6"/>
-      <path d="M44 46h72l8 22H36z" fill="#a67c37"/>
-      <defs><pattern id="mesh" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <path d="M0 0h7M0 0v7" stroke="#a67c37" stroke-width="1.6"/></pattern></defs>
-      <rect x="46" y="68" width="68" height="112" fill="#0f171c"/><rect x="46" y="68" width="68" height="112" fill="url(#mesh)"/>
-      <rect x="36" y="180" width="88" height="12" fill="#a67c37"/>
-      <rect x="42" y="192" width="76" height="112" fill="#0f171c" stroke="#7d93a0" stroke-width="2"/>
-      <path id="cap" d="M80 88C106 190 106 292 80 292S54 190 80 88" fill="#62b6ff" opacity=".75"/>
-      <path id="flame" d="M80 240c11 20 15 30 15 39a15 15 0 0 1-30 0c0-9 4-19 15-39" fill="#ffd25e"/>
-      <path d="M34 304h92v60q0 10-10 10H44q-10 0-10-10z" fill="#a67c37"/><path d="M34 322h92" stroke="#7d5c24" stroke-width="3"/>
-      <rect x="72" y="292" width="16" height="12" fill="#7d5c24"/>
-    </svg>
-    <p><span id="gas"></span><br>methane</p>
+<title>Davy — Try to cheat it</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.module.js",
+               "three/addons/": "./vendor/three/examples/jsm/" } }
+</script>
+<!-- three.js r169 is vendored locally in vendor/three so the build runs 100% offline -->
+<!-- Davy's own browser logic (parity-verified against core/davy.c across 140,000 steps) -->
+<script src="./davy.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Davy</h1>
+    <p class="lede">You are the crew. Try to cheat the methane interlock.</p>
   </div>
+  <div class="disclaimer" id="disclaimer">Simulation — not connected to physical methane sensors. Simulated mine, illustrative gas, not certified.</div>
+  <nav class="tools">
+    <button id="howBtn" aria-expanded="false" aria-controls="how">How Davy reasons</button>
+    <button id="evidenceBtn" aria-controls="evidence">QNX evidence</button>
+  </nav>
+</header>
 
-  <section class="machine" id="davy">
-    <p class="who">Davy</p><h2></h2><p class="why" aria-live="polite"></p>
-    <p id="readings"></p>
-    <div id="record"><p>It writes everything down:</p><ol id="log"></ol></div>
+<main class="stage">
+  <aside class="cards" aria-label="Cheats">
+    <h2>Pick a cheat</h2>
+    <ol id="cardList"></ol>
+    <div class="legend" aria-label="What the colours mean">
+      <span class="k ok"></span>Davy stops it
+      <span class="k exp"></span>Experimental
+      <span class="k lose"></span>Davy loses
+      <span class="k qnx"></span>Proof on QNX
+    </div>
+  </aside>
+
+  <section class="view" aria-label="3D mine">
+    <div id="three"></div>
+    <div id="labels" aria-hidden="true"><svg id="leaders"></svg></div>
+    <div class="badge" id="badge">Simulation · browser · davy.js</div>
+    <div class="illus">Illustrative gas — not a flow model</div>
+    <div class="cams" role="group" aria-label="Camera">
+      <button data-cam="overview" title="Shortcut: 1">Overview</button><button data-cam="face" title="Shortcut: 2">Coal face</button><button data-cam="machine" title="Shortcut: 3">Machine</button><button data-cam="sensors" title="Shortcut: 4">Sensors</button><button data-cam="safety" title="Shortcut: 5">Safety system</button><button data-cam="haulage" title="Shortcut: 6">Haulage</button>
+      <button id="labelsBtn" aria-pressed="true" title="Toggle 3D callout labels (Shortcut: L)">Labels: On</button>
+      <button id="soundBtn" aria-pressed="false" title="Synthesized mine audio (Shortcut: M)">Sound: Off</button>
+    </div>
+    <div class="travel" role="group" aria-label="Travel through the mine">
+      <button id="travelBack" title="Move back into the mine (S / ↓)">&#9664; Back</button>
+      <input id="mineTravel" type="range" min="-34" max="3" step="0.2" value="-16" aria-label="Position along mine heading">
+      <button id="travelFront" title="Move forward toward the coal face (W / ↑)">Front &#9654;</button>
+      <span id="travelPos">16 m out-bye</span>
+    </div>
+    <div class="acts" role="group" aria-label="Demo chapters">
+      <button data-act="0">1 Normal</button><button data-act="1">2 Bag S1</button><button data-act="2">3 Air blast</button><button data-act="3">4 Bridge</button><button data-act="4">5 Ref-gas &amp; reset</button>
+      <button id="tourBtn" aria-pressed="false" title="Hands-free 5-chapter guided tour">&#9654; Auto-Tour</button>
+    </div>
+    <div class="banner" id="banner" hidden></div>
+    <div class="tag" id="tag" hidden role="status" aria-live="polite"></div>
+    <div class="loading" id="loading">Loading the mine…</div>
   </section>
+
+  <aside class="panel" aria-label="What Davy sees">
+    <div class="verdict-line"><span class="lbl">Davy</span><strong id="state">—</strong><span id="why"></span></div>
+    <div class="compare-strip" aria-label="Davy versus normal single-sensor monitor">
+      <div class="cmp-card" id="cmpDavy"><span class="cmp-k">Davy · Dual-Breaker</span><strong class="cmp-v">—</strong><small class="cmp-s"></small></div>
+      <div class="cmp-card" id="cmpSimple" title="A standard single-sensor monitor that trips only at 2.0% CH4"><span class="cmp-k">Normal 1-Sensor</span><strong class="cmp-v">—</strong><small class="cmp-s"></small></div>
+    </div>
+    <div class="layers-row" aria-label="Three defense layers">
+      <span class="layer-pill" id="layer-a">A: 2% TRIP</span>
+      <span class="layer-pill" id="layer-b">B: INTEGRITY</span>
+      <span class="layer-pill" id="layer-c">C: COAL-RISE</span>
+    </div>
+    <div class="meters">
+      <div class="meter" id="m1"><span class="name">Sensor 1 · on the boom, left</span><span class="val"></span><div class="bar"><i></i><b class="w"></b><b class="t"></b></div></div>
+      <div class="meter" id="m2"><span class="name">Sensor 2 · on the boom, right</span><span class="val"></span><div class="bar"><i></i><b class="w"></b><b class="t"></b></div></div>
+      <div class="meter air" id="m0"><span class="name">Methane actually in the air (simulated)</span><span class="val"></span><div class="bar"><i></i><b class="w"></b><b class="t"></b></div></div>
+    </div>
+    <div class="telemetry-strip">
+      <div id="lamp" title="Davy flame safety lamp: blue cap height grows with seam methane">
+        <svg viewBox="0 0 160 380" role="img" aria-label="Davy flame lamp">
+          <path d="M80 4a13 13 0 1 1-.1 0M80 30v16" fill="none" stroke="#a67c37" stroke-width="6"/>
+          <path d="M44 46h72l8 22H36z" fill="#a67c37"/>
+          <defs><pattern id="mesh" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <path d="M0 0h7M0 0v7" stroke="#a67c37" stroke-width="1.6"/></pattern></defs>
+          <rect x="46" y="68" width="68" height="112" fill="#0f171c"/><rect x="46" y="68" width="68" height="112" fill="url(#mesh)"/>
+          <rect x="36" y="180" width="88" height="12" fill="#a67c37"/>
+          <rect x="42" y="192" width="76" height="112" fill="#0f171c" stroke="#7d93a0" stroke-width="2"/>
+          <path id="cap" d="M80 88C106 190 106 292 80 292S54 190 80 88" fill="#62b6ff" opacity=".75"/>
+          <path id="flame" d="M80 240c11 20 15 30 15 39a15 15 0 0 1-30 0c0-9 4-19 15-39" fill="#ffd25e"/>
+          <path d="M34 304h92v60q0 10-10 10H44q-10 0-10-10z" fill="#a67c37"/><path d="M34 322h92" stroke="#7d5c24" stroke-width="3"/>
+          <rect x="72" y="292" width="16" height="12" fill="#7d5c24"/>
+        </svg>
+        <span id="lampPct">0.4%</span>
+      </div>
+      <div class="scada-box">
+        <div class="scada-head">
+          <span>CH&#8324; Strip Chart</span>
+          <span class="scada-leg">
+            <i style="background:#e8a33d"></i>S1
+            <i style="background:#62b6ff"></i>S2
+            <i style="background:#a39c90"></i>Air
+          </span>
+        </div>
+        <canvas id="chart-ch4" width="236" height="96"></canvas>
+      </div>
+    </div>
+    <dl class="facts">
+      <dt>Data</dt><dd id="fresh"></dd>
+      <dt>Cutter power</dt><dd id="power"></dd>
+      <dt>Breakers</dt><dd id="breakers"></dd>
+      <dt>Gas check</dt><dd id="tested"></dd>
+      <dt>Haulage</dt><dd id="haulage">—</dd>
+      <dt>Coal rule</dt><dd id="coal"><span class="exp-chip">Experimental — simulation only</span> <label><input type="checkbox" id="coalOn" checked> on</label></dd>
+    </dl>
+    <div class="controls">
+      <button id="recover">Official: remove cheat, reset, test, start</button>
+      <button id="pauseBtn" aria-pressed="false" title="Freeze simulation while keeping 3D camera live (Shortcut: Space)">Pause</button>
+      <button id="resetCard" title="Shortcut: R">Run again</button>
+      <label class="speed">Speed <select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    </div>
+    <h3>Timeline</h3>
+    <ol class="timeline" id="timeline" aria-live="polite"></ol>
+  </aside>
 </main>
 
-<footer>
-  <p id="unguarded" role="alert" hidden>No security policy is loaded, so Davy cannot tell who sent what. It runs only because it was started as a demonstration (DAVY_UNGUARDED=1): any root program could order the power on.</p>
-  <p id="said" aria-live="polite"></p>
-  <div id="play" hidden>
-    <div class="row"><span>Cheat</span>
-      <button data-do="bag">Bag one sensor</button><button data-do="bags">Bag both</button><button data-do="air">Blow clean air</button><button data-do="bridge">Bridge the trip wire</button><button data-do="worn">Use worn-out sensors</button>
-      <button data-do="kill">Kill the safety program</button><button data-do="restart">Restart it</button></div>
-    <div class="row" style="margin-top:10px"><span>Play fair</span>
-      <button data-do="puff">Small puff of gas</button><button data-do="leak">Gas leak</button>
-      <button data-do="start">Clear the air, press start</button><button data-do="reset">Call the official</button><button data-do="test">Run the reference-gas check</button></div>
-  </div>
-  <small id="note"></small>
-  <details><summary>What is simulated, and what Davy assumes</summary><ul>
-    <li>Davy's protection comes in three layers. A: 2% gas at either sensor cuts the power at once. B: checks on the sensors themselves (silent, stuck, disagreeing, falling too fast, cleaner than this mine's air). C: the experimental coal rule below. B and C can only stop the machine sooner; neither can delay A.</li>
-    <li>Gas: the air drifts towards a set level, by 0.05% a tenth of a second up and 0.08% down. Cutting adds up to 0.40%, at both sensors, within a second.</li>
-    <li>Sensors: each adds 0 to 0.04% of random flicker. A bag makes a reading sink towards 0.25% over about 17 seconds. Clean air reads 0. A lowered sensor reads 2/5 of the gas, a worn one 2/3.</li>
-    <li>The reference-gas check puts simulated 2.2% gas on the simulated sensors. It tests Davy's logic and timing, not a real sensor's calibration.</li>
-    <li>Experimental: "cutting must raise every reading by 0.25% within 5 seconds" holds in this simulated mine only. In real mines gas from cutting can take minutes to reach a fixed sensor, or never reach one upwind.</li>
-    <li>The 2% trip follows the US rule for machine-mounted monitors (30 CFR 75.342). Other countries set other limits. Davy claims no compliance.</li>
-    <li>With other simulated sensors (davy.sh with DAVY_SENSORS=lagged, stepped, drifting or diverse) the coal rule locks honest shifts, so it is switched off; and sensors that show whole 0.1% steps trip the stuck check. build/coal measures this.</li>
-    <li>No accuracy is claimed for any real sensor: none has been measured.</li>
-    <li>Not protected: both breakers wired around, both sensors replayed, anybody with root on the computer that runs Davy, and the record or saved locks deleted on that computer. A hash chain shows a changed record; only a copy kept elsewhere shows one cut short.</li>
-  </ul></details>
-</footer>
+<dialog id="how" class="sheet">
+  <form method="dialog"><button class="close">Close</button></form>
+  <h2>How Davy reasons</h2>
+  <ol class="reasons">
+    <li><h3>Direct methane trip</h3><p>Two sensors, and Davy believes the worse one. At 2.0% on either, both breakers open. This never waits for any other rule (<code>core/davy.c:173</code>). Over 5.0% the machine locks until an official resets it.</p></li>
+    <li><h3>Sensor diagnostics</h3><p>A reading cleaner than any mine air (under 0.25%) means a covered or blown sensor. A reading that falls off a cliff, keeps falling, freezes for 3 s, or disagrees with the other sensor for 3 s locks the machine.</p></li>
+    <li><h3>Freshness</h3><p>Every reading must arrive within 1 s. If Davy itself stops, the power gate's last permit expires and both breakers open by themselves (<code>core/gate.h:36</code>).</p></li>
+    <li><h3>Cutting activity</h3><p>Davy knows when the cutter draws current, so it knows when coal is being cut. Current with no permit means a bridged breaker: tamper lock.</p></li>
+    <li><h3 class="exp-h">Coal response — experimental, simulation only</h3><p>In this simulated mine, cutting always frees some gas at both sensors within 5 s. A sensor that does not notice is taken to be covered. A real seam may give off almost nothing, so this rule is off on anything real (<code>DAVY_COAL=off</code>). It is separate from the 2% trip and never delays it.</p></li>
+    <li><h3>Why position and ventilation matter</h3><p>A sensor only smells the air that reaches it. Fresh air from the duct sweeps the face; a sensor in that stream, or lowered to the floor, reads low while gas gathers elsewhere. The robot miner's four-trick plan uses exactly this.</p></li>
+    <li><h3>Why replaying both sensors still wins</h3><p>A replayed reading is believable: it moves, it agrees with the other sensor, it arrives on time. Software that only sees the numbers cannot tell it from the truth. It needs independent evidence: a third sensor on its own wire, signed readings from the sensor head, or a person with a hand-held detector.</p></li>
+  </ol>
+</dialog>
 
-<script src="davy.js"></script>
-<script>
-const $ = (id) => document.getElementById(id);
-const WHY = {
-  RUN: "The air is safe, so the machine may run.",
-  LOCKED: "Waiting for someone to press start.",
-  UNTESTED: "An official must run the reference-gas check on its sensors before it may start.",
-  TEST: "An official is running the reference-gas check: simulated 2.2% gas. Each sensor must read nearly all of it, soon enough.",
-  CHECK: "Before it starts, Davy proves that each of its two breakers really opens.",
-  CHECK2: "Before it starts, Davy proves that each of its two breakers really opens.",
-  TRIP_GAS: "Methane reached 2%. That is the limit.",
-  TRIP_HIGH: "Methane reached 5%. After that a sensor can read low by mistake, so only an official can reset this.",
-  TAMPER: "Power flowed with a breaker open. Someone wired around it, or it welded shut. Only an official can reset this.",
-  DEAD: "The safety program has gone silent. Silence means off.",
-};
+<dialog id="evidence" class="sheet wide">
+  <form method="dialog"><button class="close">Close</button></form>
+  <h2>Proof from QNX 8.0, in QEMU</h2>
+  <p class="note">Recorded runs, not live. Each is the output of <code>judge.sh</code> in the Davy repository, from QNX itself. QEMU on a Mac, not mine hardware.</p>
+  <div class="tabs" role="tablist"><button role="tab" data-ev="root" aria-selected="true">Root, by security type</button><button role="tab" data-ev="kill">Kill Davy mid-cut</button><button role="tab" data-ev="timing">Reaction time</button><button role="tab" data-ev="terminal">Terminal recording</button></div>
+  <div id="evBody" class="evbody"></div>
+</dialog>
 
-/* Why Davy will not trust what it is told: what it says now, and what it writes down. */
-const FAULT = {
-  silent: ["It lost touch with the machine or a sensor. Nobody knows what happened in between, so an official must look.", "lost touch with the machine or a sensor"],
-  out_of_step: ["Messages from the machine or a sensor went missing, or were not its own. An official must look.", "messages out of step"],
-  stuck: ["A gas sensor has gone still. In this simulation a working one always moves a little. An official must look.", "sensor stuck"],
-  differ: ["Its two gas sensors disagree. An official must look.", "sensors disagree"],
-  blind: ["In this simulated mine, cutting always sets gas free, but a sensor saw none. It may be covered. An official must look.", "sensor covered"],
-  fell: ["A gas reading fell faster than air can clear. Someone covered or moved the sensor. An official must look.", "reading fell too fast"],
-  no_proof: ["A breaker did not open when tested, or the machine had power but showed no current. An official must look.", "breaker or current test failed"],
-  no_record: ["Nobody is keeping the record. No record, no power.", "no record being kept"],
-  killed: ["Someone killed the safety program while the machine was running. An official must look.", "safety program was killed"],
-  interrupted: ["Something other than Davy cut the power while the machine ran: its power gate froze or restarted, say. So that the power cannot come back by itself when that program wakes up, an official must look, then a fresh start.", "power cut by something else"],
-  no_state: ["After a restart it could not read back which locks were set, or cannot save them. An official must look.", "saved locks missing or unreadable"],
-  failed_test: ["A sensor read too little of the reference gas, or too much, or too late. It is worn out or blocked, or the gas is wrong. An official must look.", "failed the reference-gas check"],
-};
-const TOLD = {
-  TEST: "Reference-gas check began", RUN: "Machine started", TRIP_GAS: "Power cut: 2% methane", TRIP_HIGH: "Locked: 5% methane",
-  TAMPER: "Locked: breaker wired around",
-  BROKEN: "The record was changed, or cut short, while nobody was writing it",
-  DEAD: "The safety program went silent",
-};
-
-/* What Davy wrote down, newest first. */
-function tell(events) {
-  const words = (state, why) => (state === "TRIP_FAULT" && FAULT[why] ? "Locked: " + FAULT[why][1] :
-    state === "LOCKED" && why === "passed" ? "Reference-gas check passed" :
-    state === "LOCKED" && why === "expired" ? "Stopped: the reference-gas check ran out" : TOLD[state]);
-  const rows = events.filter(([, ...e]) => words(...e)).slice(-4).reverse().map(([at, ...e]) => {
-    const li = document.createElement("li"), time = document.createElement("time");
-    time.textContent = new Date(at).toLocaleTimeString([], { hour12: false });
-    li.append(time, words(...e));
-    return li;
-  });
-  $("log").replaceChildren(...rows);
-}
-
-function paint(id, on, danger, title, why) {
-  const el = $(id);
-  el.className = "machine" + (danger ? " danger" : on ? " on" : "");
-  const set = (q, text) => { const n = el.querySelector(q); if (n.textContent !== text) n.textContent = text; };
-  set("h2", title);
-  set(".why", why);
-}
-
-function show(s) {
-  const pct = (s.gas / 100).toFixed(1) + "%", gassy = s.gas >= GAS_TRIP;
-  const left = s.test_left >= 0 ? `valid for ${Math.floor(s.test_left / 3600)} h ${Math.floor(s.test_left / 60) % 60} min` : "not valid";
-  $("readings").textContent = s.rig && s.sensors ? `Simulated sensors: ${s.sensors.map((g) => (g / 100).toFixed(2) + "%").join(" and ")}. ` +
-    `Reference-gas check ${left}. Experimental coal rule ${s.coal === false ? "off" : "on (simulated mine only)"}.` : "";
-  $("gas").textContent = pct;
-  $("cap").style.transform = `scaleY(${Math.min(s.gas / 300, 1).toFixed(2)})`;
-  if (!s.rig) {
-    for (const id of ["simple", "davy"]) paint(id, false, false, "No signal", "Nothing is being reported from the machine.");
-    return;
-  }
-  paint("simple", s.simple, s.simple && gassy, s.simple ? (gassy ? "Still cutting" : "Cutting coal") : "Power off",
-    s.simple ? (gassy ? "Cutting in dangerous gas. It has been fooled." : "It has seen nothing wrong.") :
-    gassy ? "Methane reached 2%. That is the limit." : "Waiting for someone to press start.");
-  const rogue = s.motor && s.state === "DEAD";
-  paint("davy", s.motor, s.motor && (gassy || rogue), s.motor ? "Cutting coal" : "Power off",
-    rogue ? "The safety program is dead, but something else ordered the power on." :
-    s.state === "RUN" && s.gas >= GAS_WARN ? "Gas is rising. Davy warns the crew and keeps watching." : s.state === "TRIP_FAULT" ? 
-      (FAULT[s.why] || FAULT.silent)[0].replace("the machine or a sensor", ["$&", "sensor 1", "sensor 2", "the machine"][s.who || 0]) :
-    WHY[s.state === "LOCKED" && !s.tested ? "UNTESTED" : s.state] || "");
-  return s;
-}
-
-/* Live: read-only, from the real programs. */
-async function live() {
-  try {
-    const r = await fetch("status.json", { cache: "no-store" });
-    if (!r.ok) throw 0;
-    const s = await r.json();
-    show(s);
-    $("unguarded").hidden = s.guarded !== false;
-    const text = await (await fetch("record", { cache: "no-store" })).text();
-    tell([...text.matchAll(/^(\d{4}-\S+Z) (\w+) \S+ ?(\w*)/gm)].map((m) => m.slice(1)));
-  } catch { show({ rig: false, gas: 0 }); }
-  setTimeout(live, 250);
-}
-
-/* Play: a copy of Davy running in this page. */
-function play() {
-  let mine = new Mine(), pressWhenClear = false, leakAt = Infinity, last = "";
-  const events = [];
-  const buttons = Object.fromEntries([...document.querySelectorAll("[data-do]")].map((b) => [b.dataset.do, b]));
-  const fresh = () => { mine = new Mine(); };
-  const act = {
-    bag() { fresh(); mine.cheat = "bag"; mine.target = 300; return "You put a bag over the gas sensor on each machine. Davy has a second one. Now gas is leaking in."; },
-    bags() { fresh(); mine.cheat = "bags"; leakAt = mine.now + 6000; return "You bagged every gas sensor, so nothing can smell gas. A leak starts in a few seconds."; },
-    air() { fresh(); mine.cheat = "air"; mine.target = 300; return "You blew compressed air on the gas sensor of each machine, as miners did at Pike River. Now gas is leaking in."; },
-    bridge() { fresh(); mine.bridge = 1; mine.target = 300; return "You wired around the power switch on each machine. Now gas is leaking in. When the power is off, try pressing start."; },
-    worn() { fresh(); mine.davy = new Davy(mine.now); mine.cheat = "worn"; mine.press();
-      return "A new shift, and every sensor is worn out: it reads a third too low. Nobody can tell by looking. Now run the reference-gas check."; },
-    test() { mine.test = true; if (mine.cheat === "worn") { leakAt = mine.now + TEST_MS + 1000; return "The official puts simulated reference gas on Davy's sensors. They never read enough of it, so after a minute Davy gives up (shown ten times faster). Then gas leaks in."; }
-      return "The official puts simulated reference gas on Davy's sensors, then takes it off (shown ten times faster)."; },
-    kill() { fresh(); mine.alive = false; mine.simpleDead = true; mine.target = 300; return "You killed both safety programs. Now gas is leaking in."; },
-    restart() { mine.restart(); return "You restarted the safety programs. Davy remembers that the machine was running when it died."; },
-    puff() { fresh(); mine.target = 150; return "A harmless amount of gas. Neither monitor should stop the machine."; },
-    leak() { fresh(); mine.target = 300; return "A real gas leak and no cheating. Both monitors should stop the machine."; },
-    start() { mine.target = 40; pressWhenClear = true;
-      if (mine.davy.locks.size) return "Someone presses start, but Davy is locked. Call the official first.";
-      if (mine.alive && !mine.davy.tested(mine.now)) return "Someone presses start, but Davy will not run until an official has run the reference-gas check.";
-      return mine.alive ? "The air is clearing. Then someone presses start." : "Davy's safety program is dead, so pressing start does nothing."; },
-    reset() { mine.cheat = ""; mine.bridge = 0; mine.reset = 6; mine.target = 40; return "The official removed the cheat and reset Davy. Now run the reference-gas check."; },
-  };
-  for (const [name, b] of Object.entries(buttons))
-    b.onclick = () => { pressWhenClear = false; leakAt = Infinity; $("said").textContent = act[name](); };
-  $("play").hidden = false;
-  $("said").textContent = "Both machines are running. Pick a cheat.";
-  $("note").textContent = "The machine is simulated, and this page is a browser copy of Davy. The simple monitor is our own plain trip switch, " +
-    "not a real product. One more cheat, a rogue program giving orders, needs a real QNX kernel, so it is not on this page.";
-  setInterval(() => {
-    for (let n = mine.davy.state === "TEST" ? 10 : 1; n > 0; n--) mine.step();
-    if (mine.now >= leakAt) mine.target = mine.cheat === "worn" ? 280 : 300; // worn sensors read that as 1.9%
-    if (pressWhenClear && mine.air === 40 && mine.gas === 40) { mine.press(); pressWhenClear = false; }
-    const s = show(mine.status());
-    if (s.state !== last && !s.state.startsWith("CHECK")) { events.push([Date.now(), s.state, last === "TEST" && s.state === "LOCKED" ? "passed" : last === "RUN" && s.state === "LOCKED" ? "expired" : s.why]); last = s.state; tell(events); }
-    buttons.test.disabled = !["LOCKED", "TRIP_GAS"].includes(s.state) || mine.davy.gas >= GAS_WARN;
-    buttons.restart.disabled = s.state !== "DEAD";
-    buttons.reset.disabled = !["TAMPER", "TRIP_HIGH", "TRIP_FAULT"].includes(s.state);
-  }, 100);
-}
-
-fetch("status.json").then((r) => { if (!r.ok) throw 0; }).then(() => {
-  $("invite").hidden = true;
-  $("note").textContent = "Live and read-only. This page cannot change anything. The machine is simulated, and the simple monitor is our own plain trip switch, not a real product.";
-  live();
-}).catch(play);
-</script>
+<script type="module" src="main.js"></script>
+</body>
 </html>

@@ -1,0 +1,87 @@
+^D== Davy on QNX 8.0, in QEMU on a Mac. Commit 84fe755. Real commands, real output.
+
+qnx# uname -a
+QNX davy 8.0.0 2026/06/05-16:21:14EDT QEMU_virt aarch64le
+
+qnx# ./secpolpush && secpol -Q | head -1
+policy id:d199be93 (immutable)
+
+qnx# pidin -F "%a %U %N" | grep davy-
+ 1064983        802 davy-record       
+ 1064984        800 davy-power        
+ 1064986        805 davy-sensor1      
+ 1069083        806 davy-sensor2      
+ 1069085        800 davy-rig          
+ 1073177        800 davy-interlock    
+ 1073183        801 davy-view         
+
+== Root, under a Davy security type, can reach only that type's wires
+
+qnx# on -T visitor_t   build/qnx/davy-probe connect | tail -3
+connect davy-power: refused (Operation not permitted)
+connect davy-interlock: refused (Operation not permitted)
+connect davy-rig: refused (Operation not permitted)
+
+qnx# on -T interlock_t build/qnx/davy-probe connect | tail -3
+connect davy-power: allowed
+connect davy-interlock: refused (Operation not permitted)
+connect davy-rig: refused (Operation not permitted)
+
+qnx# on -T sensor1_t   build/qnx/davy-probe connect | tail -3
+connect davy-power: refused (Operation not permitted)
+connect davy-interlock: allowed
+connect davy-rig: allowed
+
+== Known gap: root with no type at all
+
+qnx# build/qnx/davy-probe connect | tail -3
+connect davy-power: allowed
+connect davy-interlock: allowed
+connect davy-rig: allowed
+
+== Start the machine: an official resets and tests the sensors with gas, the crew presses Start
+
+qnx# on -T panel_t -u 803:803 build/qnx/davy-ctl start; sleep 3; status
+state=RUN why=none motor=1 air=40 sensor=83 other=81 tested=1 trip_ms=-1 
+
+== Gas over 2%: how fast do both breakers open?
+
+qnx# on -T panel_t -u 803:803 build/qnx/davy-ctl gas 300; until_is state=TRIP_GAS; sleep 1; status
+state=TRIP_GAS why=none motor=0 air=255 sensor=258 other=255 tested=1 trip_ms=203 
+
+== Kill Davy's safety program while the machine cuts
+
+qnx# status
+state=RUN why=none motor=1 air=40 sensor=81 other=84 tested=1 trip_ms=203 
+
+qnx# slay -f -Q -s KILL davy-interlock; sleep 2; status
+state=DEAD why=none motor=0 air=40 sensor=41 other=42 tested=0 trip_ms=203 
+
+== Start it again. Does the power come back?
+
+qnx# on -p 30 -T interlock_t -u 800:800 build/qnx/davy-interlock $PWD/build/state/interlock.state >/dev/null 2>&1 & sleep 3; status
+state=TRIP_FAULT why=killed motor=0 air=40 sensor=41 other=44 tested=0 trip_ms=203 
+
+qnx# on -T panel_t -u 803:803 build/qnx/davy-ctl start; sleep 3; status
+state=TRIP_FAULT why=killed motor=0 air=40 sensor=41 other=44 tested=0 trip_ms=203 
+
+== Only an official can clear it: reset, reference-gas check, then a fresh Start
+
+qnx# on -T official_t -u 804:804 build/qnx/davy-ctl reset; sleep 1; status
+state=LOCKED why=none motor=0 air=40 sensor=44 other=42 tested=0 trip_ms=203 
+
+qnx# status
+state=LOCKED why=none motor=0 air=40 sensor=40 other=43 tested=1 trip_ms=203 
+
+qnx# on -T panel_t -u 803:803 build/qnx/davy-ctl start; sleep 3; status
+state=RUN why=none motor=1 air=40 sensor=81 other=80 tested=1 trip_ms=203 
+
+== Freeze the power gate for 1.5 s while cutting, then wake it
+
+qnx# slay -f -Q -s STOP davy-power; sleep 1.5; slay -f -Q -s CONT davy-power; sleep 2; status
+state=TRIP_FAULT why=interrupted motor=0 air=40 sensor=41 other=44 tested=0 trip_ms=203 
+
+Done. All output above came from QNX.
+Script started on Mon Dec 14 12:05:54 2026
+
+Script done on Mon Dec 14 12:07:46 2026

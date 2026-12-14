@@ -1,2 +1,8 @@
 build/
 .DS_Store
+assets/
+# Never commit keys or credentials
+*.pem
+*-key
+*.key
+.env

@@ -2,6 +2,18 @@
 
 **Every gas monitor can be cheated. Davy notices, and the machine stops.**
 
+> **Quick summary** · QNX Global Hackathon 2026
+>
+> - **Live 3D demo:** https://sahvendra7.github.io/davy/ (offline, runs in the browser)
+> - **Demo video (2:50):** _YouTube link coming soon_
+> - **Quick start:**
+>
+> ```bash
+> make && make test                       # build and test on the Mac
+> ./judge.sh qnx && ./judge.sh security   # run on QNX 8.0.5 and check root confinement
+> python3 -m http.server 8078 -d web      # open http://localhost:8078 for the 3D demo
+> ```
+
 > **Simulation.** Davy runs on QNX 8.0.5 (ARM, in QEMU) and on a Mac, against a simulated machine with two simulated gas
 > sensors. It has no physical methane sensor, drives no real machine, is not certified, and must never be used in a mine.
 

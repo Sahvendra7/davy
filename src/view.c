@@ -1,4 +1,4 @@
-/* The screen. Serves one page and the current readings. It cannot change anything. */
+/* The screen. Serves the web UI and the current readings. It cannot change anything. */
 #include "port.h"
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/time.h>
 #include <unistd.h>
 
@@ -26,14 +27,44 @@ static void reply(int c, const char *status, const char *type, const char *body,
     put(c, body, n);
 }
 
+static const char *mime_type(const char *path)
+{
+    const char *dot = strrchr(path, '.');
+    if (!dot) return "application/octet-stream";
+    if (!strcmp(dot, ".html")) return "text/html; charset=utf-8";
+    if (!strcmp(dot, ".js") || !strcmp(dot, ".mjs")) return "text/javascript";
+    if (!strcmp(dot, ".css")) return "text/css";
+    if (!strcmp(dot, ".json")) return "application/json";
+    if (!strcmp(dot, ".glb")) return "model/gltf-binary";
+    if (!strcmp(dot, ".svg")) return "image/svg+xml";
+    if (!strcmp(dot, ".png")) return "image/png";
+    if (!strcmp(dot, ".jpg") || !strcmp(dot, ".jpeg")) return "image/jpeg";
+    if (!strcmp(dot, ".md") || !strcmp(dot, ".txt")) return "text/plain; charset=utf-8";
+    return "application/octet-stream";
+}
+
 static void file(int c, const char *path, const char *type)
 {
-    static char buf[65536];
+    struct stat st;
+    if (stat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
+        reply(c, "404 Not Found", "text/plain", "not found", 9);
+        return;
+    }
     FILE *f = fopen(path, "rb");
-    size_t n = f ? fread(buf, 1, sizeof buf, f) : 0;
-    if (f) fclose(f);
-    if (n > 0 && n < sizeof buf) reply(c, "200 OK", type, buf, n);
-    else reply(c, "500 Error", "text/plain", "missing page", 12);
+    if (!f) { reply(c, "500 Error", "text/plain", "missing page", 12); return; }
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); reply(c, "500 Error", "text/plain", "missing page", 12); return; }
+    long len = ftell(f);
+    if (len < 0) { fclose(f); reply(c, "500 Error", "text/plain", "missing page", 12); return; }
+    rewind(f);
+    char head[256];
+    int h = snprintf(head, sizeof head,
+                     "HTTP/1.0 200 OK\r\nContent-Type: %s\r\nContent-Length: %ld\r\nCache-Control: no-store\r\n\r\n",
+                     type, len);
+    put(c, head, (size_t)h);
+    char buf[8192];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) put(c, buf, n);
+    fclose(f);
 }
 
 /* The last part of the record. The page skips a first line that is cut short. */
@@ -67,6 +98,25 @@ static void readings(int c)
     reply(c, "200 OK", "application/json", b, (size_t)n);
 }
 
+static void serve_static(int c, const char *req)
+{
+    char path[512];
+    const char *p = req + 4; /* after "GET " */
+    size_t len = 0;
+    while (p[len] && p[len] != ' ' && p[len] != '\r' && p[len] != '\n' && p[len] != '?' && len < sizeof path - 1)
+        len++;
+    memcpy(path, p, len);
+    path[len] = 0;
+
+    const char *rel = path[0] == '/' ? path + 1 : path;
+    if (!rel[0]) rel = "index.html";
+    if (rel[0] == '/' || strstr(rel, "..") || strchr(rel, '\\')) {
+        reply(c, "403 Forbidden", "text/plain", "forbidden", 9);
+        return;
+    }
+    file(c, rel, mime_type(rel));
+}
+
 int main(int argc, char **argv)
 {
     int port = argc > 2 ? atoi(argv[2]) : 8077, yes = 1;
@@ -87,10 +137,9 @@ int main(int argc, char **argv)
         setsockopt(c, SOL_SOCKET, SO_SNDTIMEO, &t, sizeof t);
         ssize_t n = recv(c, q, sizeof q - 1, 0);
         q[n > 0 ? n : 0] = 0;
-        if (!strncmp(q, "GET /status.json ", 17)) readings(c);
-        else if (!strncmp(q, "GET /record ", 12)) record(c, argc > 3 ? argv[3] : "");
-        else if (!strncmp(q, "GET /davy.js ", 13)) file(c, "davy.js", "text/javascript");
-        else if (!strncmp(q, "GET / ", 6)) file(c, "index.html", "text/html; charset=utf-8");
+        if (!strncmp(q, "GET /status.json ", 17) || !strncmp(q, "GET /status.json?", 17)) readings(c);
+        else if (!strncmp(q, "GET /record ", 12) || !strncmp(q, "GET /record?", 12)) record(c, argc > 3 ? argv[3] : "");
+        else if (!strncmp(q, "GET /", 5)) serve_static(c, q);
         else reply(c, "404 Not Found", "text/plain", "not found", 9);
         close(c);
     }

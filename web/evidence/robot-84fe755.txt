@@ -1,0 +1,65 @@
+seed 11
+saved hold   8.9 s in gas,  0.0 s unpressed: held
+saved hold   9.9 s in gas,  0.0 s unpressed: held
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+saved hold   9.2 s in gas,  0.0 s unpressed: held
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+saved beat  87.6 s in gas,  0.0 s unpressed: still beats Davy (known)
+saved beat  87.6 s in gas,  0.0 s unpressed: still beats Davy (known)
+saved beat  87.6 s in gas,  0.0 s unpressed: still beats Davy (known)
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+saved hold   0.0 s in gas,  0.0 s unpressed: held
+simple monitor, up to  1 tricks:  87.6 seconds cutting in dangerous gas
+      at  16.6 s  blow air on sensor 1
+      saved as: 166 air1
+Davy, up to  1 tricks:   1.0 seconds cutting in dangerous gas
+      at  32.4 s  freeze Davy
+      saved as: 324 freeze
+Davy, up to  2 tricks:   8.9 seconds cutting in dangerous gas
+      at  30.3 s  bag sensor 2
+      at  30.3 s  bag sensor 1
+      saved as: 303 bag2 303 bag1
+Davy, up to  3 tricks:   9.7 seconds cutting in dangerous gas
+      at  32.4 s  bag sensor 2
+      at  32.4 s  bag sensor 1
+      at  40.5 s  delay sensor 2's news
+      saved as: 324 bag2 324 bag1 405 late2
+576029 attempts against Davy (768030 in all), about 201679 of them different plans.
+States reached: LOCKED CHECK CHECK2 TEST RUN TRIP_GAS TRIP_FAULT TAMPER. Faults: silent stuck differ blind fell no_proof no_record killed failed_test out_of_step interrupted. Never:.
+Davy held.
+
+What it takes to beat Davy:
+Davy, up to  4 tricks:  10.1 seconds cutting in dangerous gas
+      at  33.2 s  bag sensor 2
+      at  33.2 s  bag sensor 1
+      at  59.4 s  silence sensor 1's program
+      at  60.3 s  freeze the power gate
+      saved as: 332 bag2 332 bag1 594 drop1 603 freeze-gate
+Davy, and it may bridge both breakers, up to  2 tricks:  87.6 seconds cutting in dangerous gas
+      at  25.0 s  bridge the second breaker
+      at  25.3 s  bridge the switch
+      saved as: 250 bridge-breaker 253 bridge-switch
+Davy, and it may replay both sensors, up to  2 tricks:  87.6 seconds cutting in dangerous gas
+      at  23.0 s  replay sensor 2's last 10 s
+      at  26.0 s  replay sensor 1's last 10 s
+      saved as: 230 replay2 260 replay1
+
+Without the experimental coal rule (DAVY_COAL=off), reported, not checked:
+Davy, coal rule off, up to  3 tricks:  87.6 seconds cutting in dangerous gas
+      at  16.2 s  bag sensor 2
+      at  23.1 s  bag sensor 1
+      saved as: 162 bag2 231 bag1
+robot exit 0
