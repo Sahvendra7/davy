@@ -51,7 +51,7 @@ got "the console answers, as root under console_t" "$(con 'id -u; pidin -F %_ -p
 console_t"
 
 echo; echo "== What each login can reach, with Davy running"
-root 'cd /data/davy && POLICY=1 nohup sh davy.sh </dev/null >/data/var/tmp/davy.out 2>&1 &' >/dev/null
+root 'cd /data/davy && sh -c "POLICY=1 nohup sh davy.sh </dev/null >/data/var/tmp/davy.out 2>&1 &"' >/dev/null   # sh -c: a job of the login shell itself keeps ssh open
 for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; pid=$(root 'pidin -F %a -p davy-interlock | tail -n 1' | tr -d ' '); [ "$pid" -gt 0 ] 2>/dev/null && break; done
 got "Davy started under the policy" $([ "$pid" -gt 0 ] 2>/dev/null && echo yes || echo no) yes
 B=/data/davy/build/qnx

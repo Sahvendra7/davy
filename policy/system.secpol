@@ -39,8 +39,10 @@ type console_t;        # the serial console: root, but under this type
 
 # QNX abilities that services and logins ask for by name. The disk's are root's by default, as QNX generated them:
 # the boot script mounts the disks as root before any type exists (a first try without that did not boot).
+# dup is everyone's, as it is with no declaration: QNX generated "root" only because only root used it while it
+# watched, and a shell that cannot dup cannot redirect ("sh: too many files open in shell").
 # The network's and chown are given only to the types named below.
-ability iofunc/dup allow { root };
+ability iofunc/dup allow { root nonroot };
 ability vfs/mount-blk allow { root };
 ability vfs/pregrow allow { root };
 ability vfs/relearn allow { root };
@@ -436,7 +438,7 @@ allow user_root_t self:ability {
     pgrp
     map_fixed
     xprocess_query:20-22,24-25,29-30,33,37-38,43-44,47-48,800-806
-    channel_connect:slogger_t,devb_t,pipe_t
+    channel_connect:slogger_t,devb_t,pipe_t,random_t     # random_t: /dev/urandom
     settypeid:power_t,interlock_t,rig_t,sensor1_t,sensor2_t,view_t,record_t,panel_t,official_t,visitor_t
     iofunc/chown
 };
@@ -459,7 +461,7 @@ allow user_qnxuser_t self:ability {
     pgrp
     prot_exec
     map_fixed
-    channel_connect:devb_t,pipe_t,slogger_t,io_sock_t   # io_sock_t, network/jailroot: sshd's session process
+    channel_connect:devb_t,pipe_t,slogger_t,io_sock_t,random_t   # io_sock_t, network/jailroot: sshd's session process
     network/jailroot                                    # moves into this type and carries the connection itself
     setuid:1000                                         # and then becomes qnxuser: its own user, no other
     setgid:1000
@@ -472,7 +474,7 @@ allow console_t self:ability {
     pgrp
     prot_exec
     map_fixed
-    channel_connect:devb_t,pipe_t,slogger_t
+    channel_connect:devb_t,pipe_t,slogger_t,random_t
 };
 
 # What Davy's programs may ask of QNX's services. No other Davy type may reach any QNX service:

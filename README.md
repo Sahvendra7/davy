@@ -34,6 +34,7 @@ It is not one mine. [The inquiry into Pike River](https://pikeriver.royalcommiss
 4. **Reaction time.** The simulated machine times each trip, from the first reading of 2% or more to the order that
    opens its breakers, with and without busy programs below Davy's priority: see the scorecards. Davy's budget is 310 ms.
 5. **Root.** `./judge.sh security` shows, from QNX, which program may reach which as root, in a table, and what root still can do.
+   `./judge.sh system` does it on an image where every QNX service, the console and the logins have their own type too.
 6. **Where it loses.** [What it cannot do](#what-it-cannot-do) lists the attacks that still beat it. They are not hidden.
 
 ## Davy never trusts a quiet sensor
@@ -308,6 +309,17 @@ POLICY=1 qnx/run.sh cheat       # in another terminal: every cheat, on QNX
 ./judge.sh qnx                  # or all of it, without the policy and then with it, into evidence/ (needs a fresh boot)
 ./judge.sh security             # then: who may reach what as root, from QNX itself, into evidence/.../SECURITY_SCORECARD.md
 ```
+
+The same, with all of QNX confined, not only Davy:
+
+```sh
+qnx/system-image.sh             # every QNX service under its own type and user; the policy loads from the boot image
+qnx/boot.sh                     # its console is root under console_t; root over ssh is user_root_t; qnxuser is not root
+./judge.sh system               # Davy's checks, then each service's type, user and work, and what each login can reach
+```
+
+`qnx/system-image.sh develop` builds the same image with QNX's `secpolgenerate` watching instead: it records what each type
+uses and logs what the policy refuses (`/dev/secpolgenerate`). That is how `policy/system.secpol` was written.
 
 Without `POLICY=1`, Davy will not run the machine on QNX. `qnx/run.sh cheat` checks that, then tries the rest without a policy.
 `DAVY_UNGUARDED=1 qnx/run.sh` runs the demonstration without one.
