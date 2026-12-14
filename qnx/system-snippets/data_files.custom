@@ -1,0 +1,4 @@
+# qnx/system-image.sh copies this into mkqnximage's local/snippets.
+# qnxuser (uid 1000, not root) is the restricted administrator: it logs in with the same key as root,
+# and policy/system.secpol puts it in user_qnxuser_t. sshd runs as user 47, so it may read this one file (acl).
+[uid=1000 gid=1000 perms=600 acl=u:47:r] home/qnxuser/.ssh/authorized_keys=/davy/build/image-key.pub

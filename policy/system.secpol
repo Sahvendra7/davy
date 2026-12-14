@@ -1,0 +1,484 @@
+# QNX's own services, each under its own type and user, and what Davy's programs may ask of them.
+# qnx/system-image.sh builds this together with policy/davy.secpol. Without it (qnx/image.sh), QNX's services
+# run with no type and every Davy program may reach them; with it, every wire to a QNX service is written here.
+#
+# The rules for QNX's services are what QNX's own secpolgenerate saw each of them use while the system booted,
+# took logins and ran Davy's checks (qnx/system-image.sh develop, /dev/secpolgenerate/policy), copied without
+# widening. A service's __run type is
+# the one it moves itself into once it has started; *_t__privsep is sshd's sandbox.
+
+
+type devb_t;
+type devb_t__run;
+type devc_pty_t;
+type devc_pty_t__run;
+type devc_t;
+type devc_t__run;
+type dhcpcd_t;
+type dumper_t;
+type dumper_t__run;
+type fsevmgr_t;
+type fsevmgr_t__run;
+type io_sock_t;
+type io_sock_t__run;
+type io_usb_t;
+type mqueue_t;
+type mqueue_t__run;
+type pipe_t;
+type pipe_t__run;
+type qconn_t;
+type random_t;
+type random_t__run;
+type slogger_t;
+type slogger_t__run;
+type sshd_t;
+type sshd_t__privsep;
+type user_root_t;      # root over ssh: Davy's operator, who starts Davy and its checks
+type user_qnxuser_t;   # qnxuser (uid 1000) over ssh: the administrator, not root
+type console_t;        # the serial console: root, but under this type
+
+# QNX abilities that services and logins ask for by name. The disk's are root's by default, as QNX generated them:
+# the boot script mounts the disks as root before any type exists (a first try without that did not boot).
+# The network's and chown are given only to the types named below.
+ability iofunc/dup allow { root };
+ability vfs/mount-blk allow { root };
+ability vfs/pregrow allow { root };
+ability vfs/relearn allow { root };
+ability vfs/stats-clear allow { root };
+ability vfs/fs-control allow { root };
+ability iofunc/chown;
+ability network/privport;
+ability network/rawsocket;
+ability network/reuseport;
+ability network/ipsec;
+ability network/admin;
+
+# --- devb_t
+allow_attach devb_t {
+    mount:/
+    /dev/hd0
+    /dev/hd0t177
+    /dev/hd0t178
+    /dev/hd0t179
+    /boot
+    /system
+    /data
+};
+allow devb_t self:ability {
+    nonroot
+    pathspace
+    rsrcdbmgr
+    prot_exec
+    map_fixed
+};
+allow devb_t self:ability {
+    setuid:20
+    setgid:20
+    mem_phys:167784448-167788543
+    mem_lock
+    interrupt:79
+    io:1
+    public_channel
+    channel_connect:slogger_t,fsevmgr_t
+    settypeid:devb_t__run
+};
+derive_type devb_t run devb_t__run;
+
+# --- devb_t__run
+allow_attach devb_t__run {
+    /boot
+    /system
+    /data
+};
+allow devb_t__run self:ability {
+    nonroot
+    pathspace
+    rsrcdbmgr
+    prot_exec
+    map_fixed
+};
+allow devb_t__run self:ability {
+    setuid:20
+    setgid:20
+};
+
+# --- devc_pty_t
+allow_attach devc_pty_t {
+    /dev/ttyp0
+    /dev/ptyp0
+    /dev/ttyp1
+    /dev/ptyp1
+    /dev/ttyp2
+    /dev/ptyp2
+    /dev/ttyp3
+    /dev/ptyp3
+    /dev/ttyp4
+    /dev/ptyp4
+    /dev/ttyp5
+    /dev/ptyp5
+    /dev/ttyp6
+    /dev/ptyp6
+    /dev/ttyp7
+    /dev/ptyp7
+};
+allow devc_pty_t self:ability {
+    nonroot
+    setuid:37
+    setgid:37
+    pathspace
+    rsrcdbmgr
+    prot_exec
+    map_fixed
+    public_channel
+    channel_connect:slogger_t
+    settypeid:devc_pty_t__run
+};
+allow devc_pty_t self:ability { nonroot session };
+derive_type devc_pty_t run devc_pty_t__run;
+
+# --- devc_t
+allow_attach devc_t {
+    /dev/ser1
+};
+allow devc_t self:ability {
+    nonroot
+    pathspace
+    rsrcdbmgr
+    mem_phys:150994944-150999039
+    prot_exec
+    interrupt:33
+    map_fixed
+    public_channel
+    settypeid:devc_t__run
+};
+allow devc_t self:ability { nonroot session };   # for its __run type: a type cannot move into one with more
+derive_type devc_t run devc_t__run;
+
+# --- dhcpcd_t
+allow dhcpcd_t self:ability {
+    nonroot
+    spawn
+    fork
+    prot_exec
+    pgrp
+    map_fixed
+    channel_connect:slogger_t,devb_t,random_t,pipe_t,io_sock_t
+    network/jailroot
+    network/privport
+    network/rawsocket
+    network/admin
+};
+allow dhcpcd_t self:ability {
+    setuid:38
+    channel_connect:io_sock_t
+};
+
+# --- dumper_t
+allow_attach dumper_t {
+    dumper+:/proc/dumper
+};
+allow dumper_t self:ability {
+    nonroot
+    pathspace
+    mem_lock
+    prot_exec
+    dumper
+    map_fixed
+    public_channel
+    channel_connect:slogger_t,devb_t
+    settypeid:dumper_t__run
+};
+derive_type dumper_t run dumper_t__run;
+
+# --- fsevmgr_t
+allow_attach fsevmgr_t {
+    /dev/fsmgr
+    /dev/fsnotify
+};
+allow fsevmgr_t self:ability {
+    nonroot
+    pathspace
+    prot_exec
+    map_fixed
+    public_channel
+    channel_connect:slogger_t,devb_t
+    settypeid:fsevmgr_t__run
+};
+derive_type fsevmgr_t run fsevmgr_t__run;
+
+# --- fsevmgr_t__run
+allow fsevmgr_t__run self:ability {
+    nonroot
+    channel_connect:devb_t
+};
+
+# --- io_sock_t
+allow_attach io_sock_t {
+    socket+:/dev/socket/1
+    socket+:/dev/socket/2
+    socket+:/dev/socket/28
+    socket+:/dev/socket/17
+    socket+:/dev/socket/38
+    socket+:/dev/socket/27
+    /dev/tun
+    /dev/tap
+    /dev/vmnet
+    mount:/
+    /dev/io-sock
+    /dev/bpf
+    /dev/netmap
+    /dev/pfil
+    /dev/pf
+};
+allow io_sock_t self:ability {
+    nonroot
+    getid
+    pathspace
+    rlimit:14
+    mem_phys:167772160-167788543,1207959552-1209008127,275146342400-275414777855
+    mem_lock
+    prot_exec
+    interrupt:78
+    map_fixed
+    public_channel
+    able_create
+    channel_connect:slogger_t,devb_t,random_t,io_usb_t
+    settypeid:io_sock_t__run
+};
+derive_type io_sock_t run io_sock_t__run;
+
+# --- io_sock_t__run
+allow io_sock_t__run self:ability {
+    nonroot
+    getid
+    channel_connect:devb_t,io_usb_t
+};
+
+# --- io_usb_t
+allow_attach io_usb_t {
+    mount+:/dev/usb/io-usb-otg
+    mount+:/dev/usb/ctrl
+    mount+:/dev/usb/devu-uhci.so
+    mount+:/dev/usb/devu-hcd-ehci.so
+    mount+:/dev/usb/devu-hcd-xhci.so
+};
+allow io_usb_t self:ability {
+    nonroot
+    pathspace
+    prot_exec
+    io:0
+    map_fixed
+    public_channel
+    channel_connect:slogger_t,devb_t
+    xprocess_mem_read:33
+};
+
+# --- mqueue_t
+allow_attach mqueue_t {
+    mqueue:/
+    /dev/mqueue
+};
+allow mqueue_t self:ability {
+    nonroot
+    pathspace
+    confset:19-20,32
+    prot_exec
+    map_fixed
+    public_channel
+    settypeid:mqueue_t__run
+};
+derive_type mqueue_t run mqueue_t__run;
+
+# --- pipe_t
+allow_attach pipe_t {
+    pipe:/
+    /dev/pipe
+};
+allow pipe_t self:ability {
+    nonroot
+    pathspace
+    prot_exec
+    signal:13
+    map_fixed
+    public_channel
+    settypeid:pipe_t__run
+};
+derive_type pipe_t run pipe_t__run;
+
+# --- pipe_t__run
+allow pipe_t__run self:ability {
+    nonroot
+    signal:13
+};
+
+# --- qconn_t
+allow_attach qconn_t {
+    /dev/profiler
+};
+allow qconn_t self:ability {
+    nonroot
+    pathspace
+    prot_exec
+    map_fixed
+    public_channel
+    channel_connect:devb_t,io_sock_t
+    xprocess_debug:29
+    xprocess_mem_read:29
+    network/jailroot
+};
+
+# --- random_t
+allow_attach random_t {
+    /dev/random
+    /dev/urandom
+};
+allow random_t self:ability {
+    nonroot
+    srandom
+    channel_connect:devb_t
+    settypeid:random_t__run
+};
+allow random_t self:ability {
+    setuid:22
+    setgid:22
+    pathspace
+    mem_phys:167784448-167788543
+    mem_lock
+    prot_exec
+    map_fixed
+    public_channel
+    channel_connect:slogger_t,devb_t
+};
+derive_type random_t run random_t__run;
+
+# --- random_t__run
+allow random_t__run self:ability {
+    nonroot
+    srandom
+};
+
+# --- slogger_t
+allow_attach slogger_t {
+    /dev/slog
+    /dev/slog2/notify
+    /dev/slog2/stdout
+    /dev/slog2/stderr
+    /dev/console
+};
+allow slogger_t self:ability {
+    nonroot
+    pathspace
+    prot_exec
+    map_fixed
+    public_channel
+    xprocess_query:0,37-38,47
+    channel_connect:random_t
+    settypeid:slogger_t__run
+};
+derive_type slogger_t run slogger_t__run;
+
+# --- slogger_t__run
+allow slogger_t__run self:ability {
+    nonroot
+    xprocess_query:0,37-38,47
+    channel_connect:random_t
+};
+
+# --- sshd_t
+allow sshd_t self:ability {
+    nonroot
+    spawn
+    fork
+    prot_exec
+    pgrp
+    map_fixed
+    chroot:0
+    channel_connect:slogger_t,devb_t,random_t,pipe_t,io_sock_t
+    settypeid:sshd_t__privsep,user_root_t
+    network/jailroot
+    network/privport
+};
+allow sshd_t self:ability {
+    gain_priv:setuid,setgid
+};
+allow sshd_t self:ability {                    # the restricted administrator's login (qnxuser)
+    nonroot                                    # sshd runs as user 47
+    setuid:1000
+    setgid:1000
+    settypeid:user_qnxuser_t
+    gain_priv:xprocess_query                   # it hands qnxuser pidin's read-only view; QNX makes it ask to
+};
+derive_type sshd_t privsep sshd_t__privsep;
+
+# --- sshd_t__privsep
+allow sshd_t__privsep self:ability {
+    nonroot
+    setuid:15
+    setgid:15
+};
+
+# --- user_root_t
+allow user_root_t self:ability {
+    nonroot
+    setuid:0
+    setgid:0
+    fork
+    channel_connect:devb_t,io_sock_t
+    network/jailroot
+};
+allow user_root_t self:ability {
+    spawn_setuid:800-806
+    spawn_setgid:800-806
+    setgid:0
+    spawn
+    prot_exec
+    signal:9,15,23,25                  # KILL, TERM, STOP, CONT: davy.sh stops Davy and freezes it to test it
+    pgrp
+    map_fixed
+    xprocess_query:20-22,24-25,29-30,33,37-38,43-44,47-48,800-806
+    channel_connect:slogger_t,devb_t,pipe_t
+    settypeid:power_t,interlock_t,rig_t,sensor1_t,sensor2_t,view_t,record_t,panel_t,official_t,visitor_t
+    iofunc/chown
+};
+allow user_root_t self:ability {
+    gain_priv:pathspace,channel_connect
+};
+
+allow devc_pty_t__run self:ability { nonroot pgrp session };   # session: a shell's job control on its terminal
+allow devc_t__run self:ability { nonroot pgrp session };   # session: a shell's job control on its terminal
+allow dumper_t__run self:ability pgrp;   # it asks for nothing more once started
+allow mqueue_t__run self:ability pgrp;   # it asks for nothing more once started
+
+# The people who log in. Each gets a shell, the disk, pipes and the log, to look around: no other QNX service,
+# no Davy program, no other type and no other user. Written by hand, narrow first; ./judge.sh system tries them.
+allow user_qnxuser_t self:ability {
+    nonroot
+    xprocess_query:0-1006                               # pidin: read-only, QNX's and Davy's users
+    spawn
+    fork
+    pgrp
+    prot_exec
+    map_fixed
+    channel_connect:devb_t,pipe_t,slogger_t,io_sock_t   # io_sock_t, network/jailroot: sshd's session process
+    network/jailroot                                    # moves into this type and carries the connection itself
+    setuid:1000                                         # and then becomes qnxuser: its own user, no other
+    setgid:1000
+};
+allow console_t self:ability {
+    nonroot
+    xprocess_query:0-1006                               # pidin: read-only, QNX's and Davy's users
+    spawn
+    fork
+    pgrp
+    prot_exec
+    map_fixed
+    channel_connect:devb_t,pipe_t,slogger_t
+};
+
+# What Davy's programs may ask of QNX's services. No other Davy type may reach any QNX service:
+# the disk, the network and the log refuse it.
+allow interlock_t devb_t:channel   connect;   # its saved locks, build/state
+allow record_t    devb_t:channel   connect;   # the record, build/record
+allow record_t    random_t:channel connect;
+allow view_t      devb_t:channel   connect;   # the web page it serves, and the record it reads
+allow view_t      io_sock_t:channel connect;  # its web server, the only Davy program on the network
