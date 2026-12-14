@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Davy on QNX — recorded terminal session</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0d0c0b; color: #e7e2d8; }
+  body { display: grid; grid-template-rows: auto 1fr; font: 15px/1.5 ui-monospace, "SF Mono", Menlo, monospace; }
+  header { display: flex; justify-content: space-between; gap: 16px; padding: 10px 18px; border-bottom: 1px solid #36322c; font: 600 14px/1.3 "DIN Alternate", "Bahnschrift", sans-serif; letter-spacing: 0.02em; }
+  header .rec { color: #6fa8c8; } header .ff { color: #e8a33d; min-width: 160px; text-align: right; }
+  #screen { margin: 0; padding: 14px 22px; overflow: hidden; white-space: pre-wrap; }
+  .b { font-weight: 700; } .y { color: #f0c04a; } .g { color: #7ddc8f; } .r { color: #ff8577; }
+  .cursor { display: inline-block; width: 0.6em; background: #e7e2d8; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+</style>
+<header><span class="rec">Recording of a real terminal session · QNX 8.0 in QEMU on a Mac · Davy @84fe755 · script -r, replayed at recorded timing</span><span class="ff" id="ff"></span></header>
+<pre id="screen"></pre>
+<script type="module">
+// Plays evidence/qnx-session-84fe755.json: the output bytes of the session, with the times script -r recorded.
+// ?from=&to= (s of the recording) &rate= (playback speed, shown on screen when not 1).
+const q = new URLSearchParams(location.search), from = +(q.get("from") || 0), to = +(q.get("to") || 1e9), rate = +(q.get("rate") || 1);
+const chunks = await (await fetch("evidence/qnx-session-84fe755.json")).json();
+const scr = document.getElementById("screen");
+if (q.get("fs")) scr.style.fontSize = q.get("fs") + "px"; // larger text for the video
+if (rate !== 1) document.getElementById("ff").textContent = `▶▶ ${rate}× speed`;
+let text = "";
+function render() {
+  // minimal ANSI: bold, yellow, reset; everything else dropped
+  let html = "", cls = [];
+  for (const part of text.replace(/\r/g, "").split(/(\x1b\[[0-9;]*m)/)) {
+    const m = part.match(/^\x1b\[([0-9;]*)m$/);
+    if (m) { const c = m[1].split(";"); cls = c.includes("0") || m[1] === "" ? [] : [...new Set([...cls, ...c.map((x) => ({ 1: "b", 33: "y", 32: "g", 31: "r" })[x]).filter(Boolean)])]; continue; }
+    const esc = part.replace(/\x1b\[[^a-zA-Z]*[a-zA-Z]/g, "").replace(/\^D/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/(state=TRIP_FAULT|state=TRIP_GAS|state=DEAD|why=killed|why=interrupted)/g, '<span class="r">$1</span>')
+      .replace(/(state=RUN|motor=1|refused \(Operation not permitted\))/g, '<span class="g">$1</span>');
+    html += cls.length ? `<span class="${cls.join(" ")}">${esc}</span>` : esc;
+  }
+  scr.innerHTML = html + '<span class="cursor"> </span>';
+  scr.scrollTop = scr.scrollHeight;
+}
+for (const [t, d] of chunks) if (t < from) text += d;
+render();
+const start = performance.now();
+let i = chunks.findIndex(([t]) => t >= from);
+function tick() {
+  const now = from + (performance.now() - start) / 1000 * rate;
+  let changed = false;
+  while (i >= 0 && i < chunks.length && chunks[i][0] <= now && chunks[i][0] <= to) { text += chunks[i++][1]; changed = true; }
+  if (changed) render();
+  if (now < to && i >= 0 && i < chunks.length) requestAnimationFrame(tick); else window.termDone = true;
+}
+requestAnimationFrame(tick);
+</script>
+</html>

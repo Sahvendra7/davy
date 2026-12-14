@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Davy — Try to cheat it</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.module.js",
+               "three/addons/": "./vendor/three/examples/jsm/" } }
+</script>
+<!-- three.js r169 is vendored locally in vendor/three so the build runs 100% offline -->
+<!-- Davy's own browser logic (parity-verified against core/davy.c across 140,000 steps) -->
+<script src="./davy.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Davy</h1>
+    <p class="lede">You are the crew. Try to cheat the methane interlock.</p>
+  </div>
+  <div class="disclaimer" id="disclaimer">Simulation — not connected to physical methane sensors. Simulated mine, illustrative gas, not certified.</div>
+  <nav class="tools">
+    <button id="howBtn" aria-expanded="false" aria-controls="how">How Davy reasons</button>
+    <button id="evidenceBtn" aria-controls="evidence">QNX evidence</button>
+  </nav>
+</header>
+
+<main class="stage">
+  <aside class="cards" aria-label="Cheats">
+    <h2>Pick a cheat</h2>
+    <ol id="cardList"></ol>
+    <div class="legend" aria-label="What the colours mean">
+      <span class="k ok"></span>Davy stops it
+      <span class="k exp"></span>Experimental
+      <span class="k lose"></span>Davy loses
+      <span class="k qnx"></span>Proof on QNX
+    </div>
+  </aside>
+
+  <section class="view" aria-label="3D mine">
+    <div id="three"></div>
+    <div id="labels" aria-hidden="true"><svg id="leaders"></svg></div>
+    <div class="badge" id="badge">Simulation · browser · davy.js</div>
+    <div class="illus">Illustrative gas — not a flow model</div>
+    <div class="cams" role="group" aria-label="Camera">
+      <button data-cam="overview" title="Shortcut: 1">Overview</button><button data-cam="face" title="Shortcut: 2">Coal face</button><button data-cam="machine" title="Shortcut: 3">Machine</button><button data-cam="sensors" title="Shortcut: 4">Sensors</button><button data-cam="safety" title="Shortcut: 5">Safety system</button><button data-cam="haulage" title="Shortcut: 6">Haulage</button>
+      <button id="labelsBtn" aria-pressed="true" title="Toggle 3D callout labels (Shortcut: L)">Labels: On</button>
+      <button id="soundBtn" aria-pressed="false" title="Synthesized mine audio (Shortcut: M)">Sound: Off</button>
+    </div>
+    <div class="travel" role="group" aria-label="Travel through the mine">
+      <button id="travelBack" title="Move back into the mine (S / ↓)">&#9664; Back</button>
+      <input id="mineTravel" type="range" min="-34" max="3" step="0.2" value="-16" aria-label="Position along mine heading">
+      <button id="travelFront" title="Move forward toward the coal face (W / ↑)">Front &#9654;</button>
+      <span id="travelPos">16 m out-bye</span>
+    </div>
+    <div class="acts" role="group" aria-label="Demo chapters">
+      <button data-act="0">1 Normal</button><button data-act="1">2 Bag S1</button><button data-act="2">3 Air blast</button><button data-act="3">4 Bridge</button><button data-act="4">5 Ref-gas &amp; reset</button>
+      <button id="tourBtn" aria-pressed="false" title="Hands-free 5-chapter guided tour">&#9654; Auto-Tour</button>
+    </div>
+    <div class="banner" id="banner" hidden></div>
+    <div class="tag" id="tag" hidden role="status" aria-live="polite"></div>
+    <div class="loading" id="loading">Loading the mine…</div>
+  </section>
+
+  <aside class="panel" aria-label="What Davy sees">
+    <div class="verdict-line"><span class="lbl">Davy</span><strong id="state">—</strong><span id="why"></span></div>
+    <div class="compare-strip" aria-label="Davy versus normal single-sensor monitor">
+      <div class="cmp-card" id="cmpDavy"><span class="cmp-k">Davy · Dual-Breaker</span><strong class="cmp-v">—</strong><small class="cmp-s"></small></div>
+      <div class="cmp-card" id="cmpSimple" title="A standard single-sensor monitor that trips only at 2.0% CH4"><span class="cmp-k">Normal 1-Sensor</span><strong class="cmp-v">—</strong><small class="cmp-s"></small></div>
+    </div>
+    <div class="layers-row" aria-label="Three defense layers">
+      <span class="layer-pill" id="layer-a">A: 2% TRIP</span>
+      <span class="layer-pill" id="layer-b">B: INTEGRITY</span>
+      <span class="layer-pill" id="layer-c">C: COAL-RISE</span>
+    </div>
+    <div class="meters">
+      <div class="meter" id="m1"><span class="name">Sensor 1 · on the boom, left</span><span class="val"></span><div class="bar"><i></i><b class="w"></b><b class="t"></b></div></div>
+      <div class="meter" id="m2"><span class="name">Sensor 2 · on the boom, right</span><span class="val"></span><div class="bar"><i></i><b class="w"></b><b class="t"></b></div></div>
+      <div class="meter air" id="m0"><span class="name">Methane actually in the air (simulated)</span><span class="val"></span><div class="bar"><i></i><b class="w"></b><b class="t"></b></div></div>
+    </div>
+    <div class="telemetry-strip">
+      <div id="lamp" title="Davy flame safety lamp: blue cap height grows with seam methane">
+        <svg viewBox="0 0 160 380" role="img" aria-label="Davy flame lamp">
+          <path d="M80 4a13 13 0 1 1-.1 0M80 30v16" fill="none" stroke="#a67c37" stroke-width="6"/>
+          <path d="M44 46h72l8 22H36z" fill="#a67c37"/>
+          <defs><pattern id="mesh" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <path d="M0 0h7M0 0v7" stroke="#a67c37" stroke-width="1.6"/></pattern></defs>
+          <rect x="46" y="68" width="68" height="112" fill="#0f171c"/><rect x="46" y="68" width="68" height="112" fill="url(#mesh)"/>
+          <rect x="36" y="180" width="88" height="12" fill="#a67c37"/>
+          <rect x="42" y="192" width="76" height="112" fill="#0f171c" stroke="#7d93a0" stroke-width="2"/>
+          <path id="cap" d="M80 88C106 190 106 292 80 292S54 190 80 88" fill="#62b6ff" opacity=".75"/>
+          <path id="flame" d="M80 240c11 20 15 30 15 39a15 15 0 0 1-30 0c0-9 4-19 15-39" fill="#ffd25e"/>
+          <path d="M34 304h92v60q0 10-10 10H44q-10 0-10-10z" fill="#a67c37"/><path d="M34 322h92" stroke="#7d5c24" stroke-width="3"/>
+          <rect x="72" y="292" width="16" height="12" fill="#7d5c24"/>
+        </svg>
+        <span id="lampPct">0.4%</span>
+      </div>
+      <div class="scada-box">
+        <div class="scada-head">
+          <span>CH&#8324; Strip Chart</span>
+          <span class="scada-leg">
+            <i style="background:#e8a33d"></i>S1
+            <i style="background:#62b6ff"></i>S2
+            <i style="background:#a39c90"></i>Air
+          </span>
+        </div>
+        <canvas id="chart-ch4" width="236" height="96"></canvas>
+      </div>
+    </div>
+    <dl class="facts">
+      <dt>Data</dt><dd id="fresh"></dd>
+      <dt>Cutter power</dt><dd id="power"></dd>
+      <dt>Breakers</dt><dd id="breakers"></dd>
+      <dt>Gas check</dt><dd id="tested"></dd>
+      <dt>Haulage</dt><dd id="haulage">—</dd>
+      <dt>Coal rule</dt><dd id="coal"><span class="exp-chip">Experimental — simulation only</span> <label><input type="checkbox" id="coalOn" checked> on</label></dd>
+    </dl>
+    <div class="controls">
+      <button id="recover">Official: remove cheat, reset, test, start</button>
+      <button id="pauseBtn" aria-pressed="false" title="Freeze simulation while keeping 3D camera live (Shortcut: Space)">Pause</button>
+      <button id="resetCard" title="Shortcut: R">Run again</button>
+      <label class="speed">Speed <select id="speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+    </div>
+    <h3>Timeline</h3>
+    <ol class="timeline" id="timeline" aria-live="polite"></ol>
+  </aside>
+</main>
+
+<dialog id="how" class="sheet">
+  <form method="dialog"><button class="close">Close</button></form>
+  <h2>How Davy reasons</h2>
+  <ol class="reasons">
+    <li><h3>Direct methane trip</h3><p>Two sensors, and Davy believes the worse one. At 2.0% on either, both breakers open. This never waits for any other rule (<code>core/davy.c:173</code>). Over 5.0% the machine locks until an official resets it.</p></li>
+    <li><h3>Sensor diagnostics</h3><p>A reading cleaner than any mine air (under 0.25%) means a covered or blown sensor. A reading that falls off a cliff, keeps falling, freezes for 3 s, or disagrees with the other sensor for 3 s locks the machine.</p></li>
+    <li><h3>Freshness</h3><p>Every reading must arrive within 1 s. If Davy itself stops, the power gate's last permit expires and both breakers open by themselves (<code>core/gate.h:36</code>).</p></li>
+    <li><h3>Cutting activity</h3><p>Davy knows when the cutter draws current, so it knows when coal is being cut. Current with no permit means a bridged breaker: tamper lock.</p></li>
+    <li><h3 class="exp-h">Coal response — experimental, simulation only</h3><p>In this simulated mine, cutting always frees some gas at both sensors within 5 s. A sensor that does not notice is taken to be covered. A real seam may give off almost nothing, so this rule is off on anything real (<code>DAVY_COAL=off</code>). It is separate from the 2% trip and never delays it.</p></li>
+    <li><h3>Why position and ventilation matter</h3><p>A sensor only smells the air that reaches it. Fresh air from the duct sweeps the face; a sensor in that stream, or lowered to the floor, reads low while gas gathers elsewhere. The robot miner's four-trick plan uses exactly this.</p></li>
+    <li><h3>Why replaying both sensors still wins</h3><p>A replayed reading is believable: it moves, it agrees with the other sensor, it arrives on time. Software that only sees the numbers cannot tell it from the truth. It needs independent evidence: a third sensor on its own wire, signed readings from the sensor head, or a person with a hand-held detector.</p></li>
+  </ol>
+</dialog>
+
+<dialog id="evidence" class="sheet wide">
+  <form method="dialog"><button class="close">Close</button></form>
+  <h2>Proof from QNX 8.0, in QEMU</h2>
+  <p class="note">Recorded runs, not live. Each is the output of <code>judge.sh</code> in the Davy repository, from QNX itself. QEMU on a Mac, not mine hardware.</p>
+  <div class="tabs" role="tablist"><button role="tab" data-ev="root" aria-selected="true">Root, by security type</button><button role="tab" data-ev="kill">Kill Davy mid-cut</button><button role="tab" data-ev="timing">Reaction time</button><button role="tab" data-ev="terminal">Terminal recording</button></div>
+  <div id="evBody" class="evbody"></div>
+</dialog>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
