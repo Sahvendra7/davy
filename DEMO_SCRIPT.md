@@ -1,6 +1,6 @@
 # Davy — Master Demo & Video Script (Under 3 Minutes)
 
-> **Planning script.** The final video runs **2:57** and opens with the tampering precedents, then Chinakuri No. 3, then Davy.
+> **Planning script.** The final video ([YouTube](https://youtu.be/mRgL3kqheIE)) runs **2:57** and opens with the tampering precedents, then Chinakuri No. 3, then Davy.
 > Its narration differs in wording from the lines below; the video's captions are the final text. Live 3D/2D scenes use the
 > browser copy of Davy's logic; the QNX scenes are recorded from QNX 8.0 in QEMU ([evidence/2026-12-15-a199c19-security](evidence/2026-12-15-a199c19-security/SECURITY_SCORECARD.md)).
 
