@@ -1,7 +1,11 @@
 # Davy — Master Demo & Video Script (Under 3 Minutes)
 
+> **Planning script.** The final video runs **2:57** and opens with the tampering precedents, then Chinakuri No. 3, then Davy.
+> Its narration differs in wording from the lines below; the video's captions are the final text. Live 3D/2D scenes use the
+> browser copy of Davy's logic; the QNX scenes are recorded from QNX 8.0 in QEMU ([evidence/2026-12-15-a199c19-security](evidence/2026-12-15-a199c19-security/SECURITY_SCORECARD.md)).
+
 **Target runtime:** **2:50** (10 s safety margin under the 3:00 hackathon limit; ~385 spoken words at ~140 wpm).  
-**Format:** 1920×1080, 30 fps · Calm, factual human narration · Unified offline 3D demo (`davy/web/index.html`) + real QNX 8.0 terminal session (`evidence/` or live QEMU).  
+**Format:** 1920×1080, 30 fps · Calm, factual narration (synthetic voice, ElevenLabs) · Unified offline 3D demo (`davy/web/index.html`) + real QNX 8.0 terminal session (`evidence/` or live QEMU).  
 **Ground rules (say explicitly):**
 - The 3D browser UI runs Davy's own logic (`davy.js`, verified to 140,000 steps against `core/davy.c`) in a simulated mine — **never imply the browser is running QNX**.
 - The QNX part is real: QNX 8.0 in QEMU with a custom security policy, shown live in terminal or via the recorded session (`terminal.html` / `evidence/qnx-session-84fe755.txt`).

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="900" viewBox="0 0 1300 900" font-family="'DIN Alternate','Bahnschrift','Arial Narrow',Arial,sans-serif">
+<title>QNX permission matrix: root under each type, may it connect to each Davy program (commit 1d90cf6, 13 Dec 2026)</title>
+<defs><style>
+ text{fill:#ece6da} .t{font-size:28px;font-weight:700} .s{font-size:15px;fill:#cfc8bb} .hd{font-size:16px;font-weight:700;text-anchor:middle} .ty{font-family:'SF Mono',Menlo,monospace;font-size:14px}
+ .k{font-size:13px;fill:#a49c8e} .m{font-family:'SF Mono',Menlo,monospace;font-size:12px;fill:#a49c8e}
+ .y{fill:#203b29;stroke:#3fbf6a} .n{fill:#1d1b18;stroke:#3a352d} .w{fill:#3a1714;stroke:#e5372b;stroke-width:2}
+ .yt{font-size:14px;font-weight:700;text-anchor:middle;fill:#3fbf6a} .nt{font-size:14px;text-anchor:middle;fill:#6b645a} .wt{font-size:14px;font-weight:700;text-anchor:middle;fill:#e5372b}
+</style></defs>
+<rect width="1300" height="900" fill="#141210"/>
+<text x="40" y="50" class="t">Root under each type: which Davy program may it reach?</text>
+<text x="40" y="78" class="s">Measured by davy-probe on the QNX image: root, running as each type, tried to connect to each program. Green: the policy allows it (by design). Red: root with no type.</text>
+<g class="hd"><text x="560" y="130">davy-power</text><text x="790" y="130">davy-interlock</text><text x="1020" y="130">davy-rig</text></g>
+<!-- rows y from 150, step 58; cells x 460,690,920 width 200 height 44 -->
+<g class="ty">
+ <text x="80" y="180">interlock_t</text><text x="80" y="238">rig_t</text><text x="80" y="296">sensor1_t</text><text x="80" y="354">sensor2_t</text><text x="80" y="412">panel_t</text><text x="80" y="470">official_t</text><text x="80" y="528">record_t</text><text x="80" y="586">power_t</text><text x="80" y="644">view_t</text><text x="80" y="702">visitor_t</text><text x="80" y="770" fill="#e5372b">no type</text>
+</g>
+<text x="80" y="790" class="k">(root started outside the policy)</text>
+<g>
+ <rect x="460" y="152" width="200" height="44" class="y"/><text x="560" y="180" class="yt">allowed</text><rect x="690" y="152" width="200" height="44" class="n"/><text x="790" y="180" class="nt">refused</text><rect x="920" y="152" width="200" height="44" class="n"/><text x="1020" y="180" class="nt">refused</text>
+ <rect x="460" y="210" width="200" height="44" class="n"/><text x="560" y="238" class="nt">refused</text><rect x="690" y="210" width="200" height="44" class="y"/><text x="790" y="238" class="yt">allowed</text><rect x="920" y="210" width="200" height="44" class="n"/><text x="1020" y="238" class="nt">refused</text>
+ <rect x="460" y="268" width="200" height="44" class="n"/><text x="560" y="296" class="nt">refused</text><rect x="690" y="268" width="200" height="44" class="y"/><text x="790" y="296" class="yt">allowed</text><rect x="920" y="268" width="200" height="44" class="y"/><text x="1020" y="296" class="yt">allowed</text>
+ <rect x="460" y="326" width="200" height="44" class="n"/><text x="560" y="354" class="nt">refused</text><rect x="690" y="326" width="200" height="44" class="y"/><text x="790" y="354" class="yt">allowed</text><rect x="920" y="326" width="200" height="44" class="y"/><text x="1020" y="354" class="yt">allowed</text>
+ <rect x="460" y="384" width="200" height="44" class="n"/><text x="560" y="412" class="nt">refused</text><rect x="690" y="384" width="200" height="44" class="y"/><text x="790" y="412" class="yt">allowed</text><rect x="920" y="384" width="200" height="44" class="y"/><text x="1020" y="412" class="yt">allowed</text>
+ <rect x="460" y="442" width="200" height="44" class="n"/><text x="560" y="470" class="nt">refused</text><rect x="690" y="442" width="200" height="44" class="y"/><text x="790" y="470" class="yt">allowed</text><rect x="920" y="442" width="200" height="44" class="n"/><text x="1020" y="470" class="nt">refused</text>
+ <rect x="460" y="500" width="200" height="44" class="n"/><text x="560" y="528" class="nt">refused</text><rect x="690" y="500" width="200" height="44" class="y"/><text x="790" y="528" class="yt">allowed</text><rect x="920" y="500" width="200" height="44" class="n"/><text x="1020" y="528" class="nt">refused</text>
+ <rect x="460" y="558" width="200" height="44" class="n"/><text x="560" y="586" class="nt">refused</text><rect x="690" y="558" width="200" height="44" class="n"/><text x="790" y="586" class="nt">refused</text><rect x="920" y="558" width="200" height="44" class="y"/><text x="1020" y="586" class="yt">allowed</text>
+ <rect x="460" y="616" width="200" height="44" class="n"/><text x="560" y="644" class="nt">refused</text><rect x="690" y="616" width="200" height="44" class="n"/><text x="790" y="644" class="nt">refused</text><rect x="920" y="616" width="200" height="44" class="n"/><text x="1020" y="644" class="nt">refused</text>
+ <rect x="460" y="674" width="200" height="44" class="n"/><text x="560" y="702" class="nt">refused</text><rect x="690" y="674" width="200" height="44" class="n"/><text x="790" y="702" class="nt">refused</text><rect x="920" y="674" width="200" height="44" class="n"/><text x="1020" y="702" class="nt">refused</text>
+ <line x1="60" y1="730" x2="1140" y2="730" stroke="#3a352d"/>
+ <rect x="460" y="742" width="200" height="44" class="w"/><text x="560" y="770" class="wt">allowed</text><rect x="690" y="742" width="200" height="44" class="w"/><text x="790" y="770" class="wt">allowed</text><rect x="920" y="742" width="200" height="44" class="w"/><text x="1020" y="770" class="wt">allowed</text>
+</g>
+<text x="40" y="836" class="s">Only interlock_t reaches the power gate, and only power_t reaches the rig's breakers. Root with no type reaches all three, and can also become interlock_t.</text>
+<text x="40" y="872" class="m">Source: davy/evidence/2026-12-13-1d90cf6-security (judge.sh security, 26/26 passed); QNX 8.0 in QEMU. Policy d199be93.</text>
+</svg>

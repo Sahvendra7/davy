@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="980" viewBox="0 0 1600 980" font-family="'DIN Alternate','Bahnschrift','Arial Narrow',Arial,sans-serif">
+<title>Davy system architecture on QNX 8.0 (from source at commit 84fe755)</title>
+<defs>
+ <marker id="mS" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#6fa8c8"/></marker>
+ <marker id="mA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3fbf6a"/></marker>
+ <marker id="mC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#e8a33d"/></marker>
+ <marker id="mH" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#9b7bea"/></marker>
+ <marker id="mU" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#ece6da"/></marker>
+ <marker id="mR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#a49c8e"/></marker>
+ <style>
+  text{fill:#ece6da} .t{font-size:30px;font-weight:700} .s{font-size:15px;fill:#cfc8bb} .n{font-size:19px;font-weight:700} .k{font-size:13px;fill:#a49c8e}
+  .m{font-family:'SF Mono',Menlo,monospace;font-size:12px;fill:#a49c8e} .lb{font-size:13px;font-weight:700}
+  .box{fill:#1d1b18;stroke:#3a352d;stroke-width:1.5} .key{fill:#1d1b18;stroke:#e8a33d;stroke-width:2.5}
+  .zone{fill:none;stroke:#3a352d;stroke-dasharray:6 5}
+  .sd{stroke:#6fa8c8;stroke-width:2.5;fill:none;marker-end:url(#mS)} .au{stroke:#3fbf6a;stroke-width:3;fill:none;marker-end:url(#mA)}
+  .cc{stroke:#e8a33d;stroke-width:3;fill:none;marker-end:url(#mC)} .hb{stroke:#9b7bea;stroke-width:2;stroke-dasharray:3 4;fill:none;marker-end:url(#mH)}
+  .us{stroke:#ece6da;stroke-width:1.8;fill:none;marker-end:url(#mU)} .rd{stroke:#a49c8e;stroke-width:1.5;stroke-dasharray:8 5;fill:none;marker-end:url(#mR)}
+ </style>
+</defs>
+<rect width="1600" height="980" fill="#141210"/>
+<text x="40" y="50" class="t">Davy on QNX 8.0: who may talk to whom</text>
+<text x="40" y="78" class="s">Each box is a separate QNX process with its own secpol type. A line is a channel the policy allows (policy/davy.secpol, id d199be93), in the direction a connection is made. Dashed grey: shared-memory reads, not channels.</text>
+
+<rect x="30" y="110" width="1080" height="560" class="zone"/><text x="46" y="134" class="k">QNX 8.0 target (QEMU aarch64 guest in all measurements so far) · every message stamped; older than 1 000 ms is void</text>
+
+<!-- processes -->
+<g><rect x="70" y="190" width="230" height="92" rx="4" class="box"/><text x="88" y="222" class="n">davy-sensor1</text><text x="88" y="244" class="m">sensor1_t · uid 805 · pri 25</text><text x="88" y="266" class="k">methane sensor CH4-1</text></g>
+<g><rect x="70" y="330" width="230" height="92" rx="4" class="box"/><text x="88" y="362" class="n">davy-sensor2</text><text x="88" y="384" class="m">sensor2_t · uid 806 · pri 25</text><text x="88" y="406" class="k">methane sensor CH4-2</text></g>
+<g><rect x="440" y="250" width="270" height="120" rx="4" class="key"/><text x="458" y="284" class="n">davy-interlock</text><text x="458" y="306" class="m">interlock_t · uid 800 · pri 30</text><text x="458" y="330" class="k">the only decision-maker</text><text x="458" y="350" class="k">locks kept in a file across reboots</text></g>
+<g><rect x="850" y="190" width="220" height="92" rx="4" class="box"/><text x="868" y="222" class="n">davy-power</text><text x="868" y="244" class="m">power_t · uid 800 · pri 35</text><text x="868" y="266" class="k">power gate (gate.h)</text></g>
+<g><rect x="850" y="420" width="220" height="92" rx="4" class="box"/><text x="868" y="452" class="n">davy-rig</text><text x="868" y="474" class="m">rig_t · uid 800 · pri 20</text><text x="868" y="496" class="k">breakers, motor current</text></g>
+<g><rect x="440" y="520" width="270" height="92" rx="4" class="box"/><text x="458" y="552" class="n">davy-record</text><text x="458" y="574" class="m">record_t · uid 802 · pri 10</text><text x="458" y="596" class="k">hash-chained record, fsynced</text></g>
+<g><rect x="70" y="520" width="230" height="92" rx="4" class="box"/><text x="88" y="552" class="n">davy-view</text><text x="88" y="574" class="m">view_t · uid 801 · pri 10</text><text x="88" y="596" class="k">web page, GET /record. No channels</text></g>
+
+<!-- people, outside the box -->
+<g><rect x="1160" y="230" width="230" height="80" rx="4" class="box"/><text x="1178" y="262" class="n">crew panel</text><text x="1178" y="284" class="m">davy-ctl as panel_t · uid 803</text></g>
+<g><rect x="1160" y="350" width="230" height="80" rx="4" class="box"/><text x="1178" y="382" class="n">official</text><text x="1178" y="404" class="m">davy-ctl as official_t · uid 804</text></g>
+<g><rect x="1160" y="520" width="230" height="92" rx="4" class="box"/><text x="1178" y="552" class="n">anything else</text><text x="1178" y="574" class="m">visitor_t</text><text x="1178" y="596" class="k">no channel to any Davy program</text></g>
+
+<!-- sensor data -->
+<path d="M300,236 C370,236 380,290 438,290" class="sd"/><path d="M300,376 C370,376 380,330 438,330" class="sd"/>
+<text x="318" y="228" class="lb" fill="#6fa8c8">P_READING1</text><text x="318" y="398" class="lb" fill="#6fa8c8">P_READING2</text>
+<path d="M848,470 C760,470 740,360 712,350" class="sd"/><text x="740" y="500" class="lb" fill="#6fa8c8">P_MACHINE</text><text x="740" y="516" class="k">current, breakers</text>
+<path d="M300,410 C520,470 720,470 846,492" class="rd"/><text x="596" y="490" class="k">P_LEND (read-only)</text>
+<!-- authorisation -->
+<path d="M712,280 C780,280 790,236 848,236" class="au"/><text x="724" y="258" class="lb" fill="#3fbf6a">P_PERMIT</text>
+<!-- control command -->
+<path d="M960,284 L960,418" class="cc"/><text x="972" y="356" class="lb" fill="#e8a33d">P_ORDER</text><text x="972" y="374" class="k">lapses after 1 000 ms</text>
+<!-- heartbeat -->
+<path d="M560,518 L560,372" class="hb"/><text x="572" y="456" class="lb" fill="#9b7bea">P_WRITTEN heartbeat</text>
+<!-- user commands -->
+<path d="M1158,250 C1120,110 720,110 680,246" class="us"/><text x="880" y="130" class="lb">P_START</text>
+<path d="M1158,290 C1110,330 1100,430 1072,450" class="us"/><text x="1090" y="340" class="k">demo controls</text>
+<path d="M1158,390 C960,390 820,360 712,350" class="us"/><text x="1176" y="456" class="lb">P_RESET, P_TEST ↑</text>
+<!-- shared memory reads -->
+<path d="M560,520 C560,470 520,420 520,374" class="rd"/>
+<path d="M300,560 C380,520 400,420 440,372" class="rd"/><path d="M300,580 C600,640 800,560 848,500" class="rd"/>
+<text x="210" y="650" class="k">view and record only read published status (INTERLOCK, RIG): no way to send an order</text>
+
+<!-- legend -->
+<g transform="translate(40,720)">
+ <text x="0" y="0" class="n">What each line carries</text>
+ <line x1="0" y1="30" x2="60" y2="30" class="sd"/><text x="72" y="35" class="s">sensor data: gas readings and machine current, stamped and counted</text>
+ <line x1="0" y1="62" x2="60" y2="62" class="au"/><text x="72" y="67" class="s">authorisation: the interlock's permit, which breakers may close</text>
+ <line x1="0" y1="94" x2="60" y2="94" class="cc"/><text x="72" y="99" class="s">control command: the power gate's order to the breakers, obeyed only while fresh</text>
+ <line x1="0" y1="126" x2="60" y2="126" class="hb"/><text x="72" y="131" class="s">heartbeat: the record says it wrote; no record for 3 s stops power (NO_RECORD)</text>
+ <line x1="0" y1="158" x2="60" y2="158" class="us"/><text x="72" y="163" class="s">people: start (crew), reset and gas test (official)</text>
+ <line x1="0" y1="190" x2="60" y2="190" class="rd"/><text x="72" y="195" class="s">shared memory: status reads, and the sensors' read-only loan of the rig's HEADS (P_LEND)</text>
+</g>
+<g transform="translate(860,720)">
+ <text x="0" y="0" class="n">Read it this way</text>
+ <text x="0" y="30" class="s">Power reaches the cutter only along green then amber, and only while both are</text>
+ <text x="0" y="52" class="s">less than a second old. Stop any program and its messages go stale: the breakers open.</text>
+ <text x="0" y="86" class="s">A program of another type cannot open these channels: QNX refuses the connection</text>
+ <text x="0" y="108" class="s">(26/26 security checks, 13 Dec 2026). Root without a type is not stopped: see the</text>
+ <text x="0" y="130" class="s">security diagram.</text>
+ <text x="0" y="176" class="m">Sources: policy/davy.secpol, src/*.c, src/port.h, davy.sh at 84fe755. Priorities from davy.sh.</text>
+</g>
+</svg>

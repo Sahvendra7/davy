@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" font-family="'DIN Alternate','Bahnschrift','Arial Narrow',Arial,sans-serif">
+<title>QNX security in Davy: what typed root can and cannot do (measured 13 Dec 2026, commit 1d90cf6)</title>
+<defs><style>
+ text{fill:#ece6da} .t{font-size:30px;font-weight:700} .s{font-size:15px;fill:#cfc8bb} .n{font-size:20px;font-weight:700} .k{font-size:14px;fill:#a49c8e}
+ .m{font-family:'SF Mono',Menlo,monospace;font-size:12px;fill:#a49c8e}
+ .col{fill:#1d1b18;stroke:#3a352d;stroke-width:1.5} .no{fill:#3fbf6a} .yes{fill:#6fa8c8} .bad{fill:#e5372b} .warn{fill:#e8a33d}
+</style></defs>
+<rect width="1600" height="900" fill="#141210"/>
+<text x="40" y="50" class="t">Root is not one thing on QNX: it depends on its type</text>
+<text x="40" y="78" class="s">QNX 8.0 security policy (secpol) gives every process a type. Root that runs with a type gets only that type's rights. Root that runs with no type is not limited by the policy.</text>
+
+<!-- three columns -->
+<g transform="translate(40,120)">
+ <rect width="490" height="520" rx="4" class="col"/>
+ <text x="24" y="40" class="n">Root as visitor_t</text><text x="24" y="64" class="k">any program that is not part of Davy</text>
+ <g transform="translate(24,100)">
+  <circle cx="10" cy="-5" r="9" class="no"/><text x="30" y="0" class="s">cannot connect to the power gate</text>
+  <circle cx="10" cy="31" r="9" class="no"/><text x="30" y="36" class="s">cannot become interlock_t</text>
+  <circle cx="10" cy="67" r="9" class="no"/><text x="30" y="72" class="s">cannot signal (kill or stop) a Davy program</text>
+  <circle cx="10" cy="103" r="9" class="no"/><text x="30" y="108" class="s">cannot become Davy's user 800</text>
+  <circle cx="10" cy="139" r="9" class="no"/><text x="30" y="144" class="s">… even after asking for more rights (able_priv)</text>
+  <text x="0" y="200" class="n" font-size="17">Known limits, still open</text>
+  <circle cx="10" cy="226" r="9" class="warn"/><text x="30" y="231" class="s">can open the saved-locks file for writing</text>
+  <circle cx="10" cy="262" r="9" class="warn"/><text x="30" y="267" class="s">can open the record for writing (davy-record --check</text><text x="30" y="287" class="s">detects a changed record afterwards)</text>
+  <circle cx="10" cy="318" r="9" class="warn"/><text x="30" y="323" class="s">can write the status published for the screen</text>
+  <circle cx="10" cy="354" r="9" class="warn"/><text x="30" y="359" class="s">can write beside Davy's programs</text>
+ </g>
+</g>
+<g transform="translate(555,120)">
+ <rect width="490" height="520" rx="4" class="col"/>
+ <text x="24" y="40" class="n">Root as one of Davy's own types</text><text x="24" y="64" class="k">e.g. root running as sensor1_t</text>
+ <g transform="translate(24,100)">
+  <circle cx="10" cy="-5" r="9" class="yes"/><text x="30" y="0" class="s">may use only the channels its type is given</text>
+  <text x="30" y="30" class="s">sensor1_t may reach the interlock and the rig,</text>
+  <text x="30" y="52" class="s">and nothing else: not the power gate.</text>
+  <circle cx="10" cy="91" r="9" class="no"/><text x="30" y="96" class="s">root as interlock_t still cannot reach the rig</text>
+  <text x="30" y="118" class="s">directly: only power_t may order the breakers.</text>
+  <text x="0" y="190" class="s">So a compromised sensor can lie about gas, which</text>
+  <text x="0" y="212" class="s">the interlock's checks are built to catch, but it</text>
+  <text x="0" y="234" class="s">cannot close a breaker.</text>
+ </g>
+</g>
+<g transform="translate(1070,120)">
+ <rect width="490" height="520" rx="4" fill="#1d1b18" stroke="#e5372b" stroke-width="2"/>
+ <text x="24" y="40" class="n">Root with no type</text><text x="24" y="64" class="k">root started outside the policy</text>
+ <g transform="translate(24,100)">
+  <circle cx="10" cy="-5" r="9" class="bad"/><text x="30" y="0" class="s">may connect to the power gate, the interlock</text>
+  <text x="30" y="22" class="s">and the rig</text>
+  <circle cx="10" cy="57" r="9" class="bad"/><text x="30" y="62" class="s">may become interlock_t</text>
+  <text x="0" y="130" class="s">Davy does not protect against this. How root starts</text>
+  <text x="0" y="152" class="s">is the system builder's job: every way in to the</text>
+  <text x="0" y="174" class="s">machine must start root with a type.</text>
+  <text x="0" y="224" class="n" fill="#e5372b" font-size="17">This is not system-wide root protection.</text>
+ </g>
+</g>
+<text x="40" y="676" class="n">What was measured</text>
+<text x="40" y="700" class="k">Dots: green = refused (safe) · blue = allowed by design · red = danger · amber = known limit.</text><text x="40" y="720" class="s">davy-probe tried each move as root under each type on the QNX image; judge.sh security ran 26 checks, 26 passed (evidence/2026-12-13-1d90cf6-security).</text>
+<text x="40" y="744" class="s">The full table, type by type, is graph 6 (QNX permission matrix).</text>
+<text x="40" y="800" class="m">QNX 8.0 in a QEMU aarch64 guest. Policy d199be93, loaded and made immutable at boot. Not tested on hardware.</text>
+</svg>

@@ -6,7 +6,8 @@
 >
 > - **Live 3D demo:** https://sahvendra7.github.io/davy/ (offline, runs in the browser)
 > - **Live 2D Safety Console:** https://sahvendra7.github.io/davy/hmi.html (2D heading cutaway, oscilloscope & 3D ↔ 2D switcher)
-> - **Demo video (2:50):** _YouTube link coming soon_
+> - **Demo video (2:57):** _YouTube link coming soon_
+> - **Diagrams:** [architecture](#how-it-works), [reading flow](#what-happens-to-every-reading), [power gate](#getting-the-power-back), [root under each type](#root-under-each-type), [reaction time](#what-has-been-shown-and-what-has-not), [robot miner](#the-robot-miner)
 > - **Quick start:**
 >
 > ```bash
@@ -52,6 +53,7 @@ It is not one mine. [The inquiry into Pike River](https://pikeriver.royalcommiss
 4. **Reaction time.** The simulated machine times each trip, from the first reading of 2% or more to the order that
    opens its breakers, with and without busy programs below Davy's priority: see the scorecards. Davy's budget is 310 ms.
 5. **Root.** `./judge.sh security` shows, from QNX, which program may reach which as root, in a table, and what root still can do.
+   The run shown in the demo video is [evidence/2026-12-15-a199c19-security](evidence/2026-12-15-a199c19-security/SECURITY_SCORECARD.md): 26 of 26 checks passed.
 6. **Where it loses.** [What it cannot do](#what-it-cannot-do) lists the attacks that still beat it. They are not hidden.
 
 ## Davy never trusts a quiet sensor
@@ -93,9 +95,12 @@ more than ten seconds, if Davy ever restarts the machine with no fresh press of 
 [core/robot_plans.txt](core/robot_plans.txt) works again. Besides the sensors, it can delay, repeat, silence or mislabel each
 sensor's messages, jam Start, stop the recorder, clear the air and cut the current sensor's wire. The same robot beats a simple monitor with one trick, for as long as it likes.
 
-Passing once proves little. `core/robot_seeds.sh` runs it with 50 seeds. On 12 December 2026 no seed beat the ten-second limit with
-three tricks, but the worst came within 0.1 s of it. That was true again after the robot learnt to cut the current sensor's wire. The four-trick defeat below, 87.6 seconds, was found by only 7 seeds in 50.
-Bridging both breakers and replaying both sensors were found by all 50: see [What it cannot do](#what-it-cannot-do).
+Passing once proves little. `core/robot_seeds.sh` runs it with 50 seeds. In the run behind this README
+([evidence/2026-12-13-1d90cf6-mac/robot-seeds.txt](evidence/2026-12-13-1d90cf6-mac/robot-seeds.txt)) no seed beat the ten-second limit with
+three tricks, but the worst came within 0.1 s of it (9.9 s). With four tricks, 38 seeds in 50 kept it cutting in gas for over ten seconds, and 3 found the
+four-trick defeat below, with 60 seconds or more of cutting. Bridging both breakers and replaying both sensors were found by all 50: see [What it cannot do](#what-it-cannot-do).
+
+![For 50 seeds: no 3-trick plan beats the 10-second gate (worst 9.9 s); 4 tricks over 10 s on 38 of 50; the 4-trick defeat on 3 of 50; bridging both breakers, replaying both sensors and the coal rule switched off on 50 of 50](docs/diagrams/05-adversarial-testing.svg)
 
 ## Cheating is a fault
 
@@ -194,6 +199,19 @@ flowchart LR
   CHEAT["a rogue program"] --x|refused by the kernel| PWR
 ```
 
+The same wiring with each channel's message, priority and user, as in [policy/davy.secpol](policy/davy.secpol):
+
+![Davy's seven QNX processes, their security types, user ids and priorities, and the channels the policy allows between them](docs/diagrams/01-system-architecture.svg)
+
+### What happens to every reading
+
+![The ten checks each reading goes through, every 100 ms. The direct gas shutdown at 2% depends on no other check; the coal rule is experimental](docs/diagrams/03-safety-decision-flow.svg)
+
+### Getting the power back
+
+![Davy's states from LOCKED through the reference-gas test and the two breaker checks to RUN, and the power gate's one-second lease](docs/diagrams/04-power-gate-recovery.svg)
+
+
 - **Off is the default.** Power needs a permit less than a second old. Both breakers open without one.
 - **The interlock never waits.** It only receives and sends QNX pulses, so a stuck program cannot hold it up.
 - **Old messages are worthless.** Every message carries the time it was made, so a backlog cannot turn the power on. Ages are counted round the clock's wrap, so this still works after 99 days of uptime.
@@ -235,6 +253,12 @@ flowchart LR
   the machine running in 3% methane. Now every permit, order, reading and reset is checked: the receiver asks the kernel
   which program sent it, and drops it if it is the wrong one. A root program outside the policy is refused in the same way.
 
+### Root under each type
+
+![Root as visitor_t is refused everywhere; root as one of Davy's types reaches only its own wires; root with no type is not limited by the policy](docs/diagrams/02-qnx-security.svg)
+
+![Matrix of which Davy program root can reach under each security type, measured by davy-probe on QNX: only interlock_t reaches the power gate and only power_t reaches the rig's breakers](docs/diagrams/06-qnx-permission-matrix.svg)
+
 ## What has been shown, and what has not
 
 | Shown | Not shown |
@@ -247,6 +271,8 @@ flowchart LR
 | As root under any of Davy's types, a program reaches only its own wires, and cannot change type, signal Davy or change user, even after asking for `able_priv` (`./judge.sh security`: 26 checks; `./davy.sh cheat` with the policy runs the same 18 wiring and escalation checks) | Root with no type: QNX's own services and the login shell. They can do all of it |
 | The robot reaches every fault Davy can report, including a failed reference-gas check | Any robot trick against the saved locks or the record file: it models the logic, not the disk |
 | With simulated sensors other than the ideal ones, the coal rule locks honest shifts, and is switched off (`build/coal`) | How any real sensor behaves |
+
+![Trip times from gas over 2% to both breakers open, 8 trips per row: Mac idle and busy, QNX without the policy, with it, and the release build. Every QNX trip is under 210 ms against a 310 ms budget, in QEMU guest time](docs/diagrams/03-reaction-time.svg)
 
 ## What it cannot do
 
@@ -344,6 +370,13 @@ Without `POLICY=1`, Davy will not run the machine on QNX. `qnx/run.sh cheat` che
 - [Chang and Chang, 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10682022/): neighbouring sensors give a covered one away.
 - [IFA, Stop Defeating](https://www.dguv.de/ifa/%3B/stopp-manipulation/index-2.jsp): experts think a quarter of all machines have a safeguard tampered with.
 - McPherson, *Subsurface Ventilation Engineering*: why methane sensors read low in very thick gas.
+
+## How this was made
+
+We used AI assistants (Anthropic's Claude, through Claude Code) while writing the code, tests, documentation and diagrams,
+and to edit the demo video. The video's narration is a synthetic voice made with ElevenLabs; there is no music, and every
+clip shows our own software. The numbers in this README do not come from the assistants: each comes from a run kept in
+[evidence/](evidence/), and `./judge.sh` reproduces it.
 
 ## Licence
 
