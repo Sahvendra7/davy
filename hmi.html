@@ -316,7 +316,7 @@
       </div>
       <div>
         <div class="brand-title">DAVY <span style="color:var(--brass);font-weight:600">2D SAFETY CONSOLE</span></div>
-        <div class="brand-sub">QNX 8.0 · core/davy.c ↔ davy.js (140k-step parity)</div>
+        <div class="brand-sub" id="brandSub">QNX 8.0 · core/davy.c ↔ davy.js (140k-step parity)</div>
       </div>
     </div>
 
@@ -655,7 +655,7 @@
       <section class="card" style="flex:1">
         <div class="card-head">
           <span class="card-title">Live I/O Registers</span>
-          <span class="card-meta">davy.js</span>
+          <span class="card-meta" id="ioMeta">davy.js</span>
         </div>
         <div class="io-list">
           <div class="io-r"><span class="io-a">AI0</span><span>Sensor 1 CH₄</span><span class="io-v" id="ioS1">0.80%</span></div>
@@ -693,6 +693,11 @@ const HIST_LEN = 250;
 let history = [], chartMarks = [], alarms = [];
 let speed = 1, paused = false, coalOff = false, peakGas = 0;
 let prevState = "", prevNormDanger = false, lastEventCount = 0, hoverIdx = -1;
+let liveMode = false, liveView = null, liveStart = 0, liveInGas = 0, lastRecordSig = "";
+const PERMIT_MAP = { CHECK: 1, CHECK2: 2, RUN: 3 };
+const curView = () => (liveMode && liveView ? liveView : runner.view());
+const curTime = () => (liveMode ? Math.max(0, (performance.now() - liveStart) / 1000) : runner.t);
+const curInGas = () => (liveMode ? liveInGas : runner.inGas);
 
 // 60 fps kinematic state
 let animPhase = 0, drumAngle = 0, lastRaf = performance.now(), simAccum = 0;
@@ -740,14 +745,14 @@ function setTicker(kind, label, msg) {
 }
 
 function addChartMark(label, color) {
-  chartMarks.push({ t: runner.t, label, color });
+  chartMarks.push({ t: curTime(), label, color });
   if (chartMarks.length > 16) chartMarks.shift();
 }
 
 function pushAlarm(pri, tag, msg) {
   const existing = alarms.find(a => a.tag === tag && a.active);
   if (existing && existing.msg === msg) return;
-  alarms.unshift({ id: Date.now() + Math.random(), t: fmtTime(runner.t), pri, tag, msg, active: true, ack: false });
+  alarms.unshift({ id: Date.now() + Math.random(), t: fmtTime(curTime()), pri, tag, msg, active: true, ack: false });
   if (alarms.length > 24) alarms.pop();
   renderAlarms();
 }
@@ -925,7 +930,7 @@ function tickOnce() {
 }
 
 function syncUI() {
-  const v = runner.view();
+  const v = curView();
   const s1 = v.sensors[0], s2 = v.sensors[1], g = v.gas;
   const pA = (v.permit & 1) !== 0, pB = (v.permit & 2) !== 0;
   const brA = (v.bridge & 1) !== 0, brB = (v.bridge & 2) !== 0;
@@ -941,10 +946,16 @@ function syncUI() {
     : !v.motor ? `SAFE · POWER OFF (${v.state})` : "SAFE · CUTTING";
 
   // Progress & Sandbox controls
-  const len = runner.sc.len || 0;
-  $("progFill").style.width = len ? `${Math.min(100, (runner.t / len) * 100)}%` : "0%";
-  $("gasSlider").value = String(Math.round(runner.mine.target));
-  $("gasSliderVal").textContent = fmtPct(runner.mine.target);
+  if (!liveMode) {
+    const len = runner.sc.len || 0;
+    $("progFill").style.width = len ? `${Math.min(100, (runner.t / len) * 100)}%` : "0%";
+    $("gasSlider").value = String(Math.round(runner.mine.target));
+    $("gasSliderVal").textContent = fmtPct(runner.mine.target);
+  } else {
+    $("progFill").style.width = "100%";
+    $("gasSlider").value = String(Math.min(340, Math.max(40, Math.round(g))));
+    $("gasSliderVal").textContent = fmtPct(g);
+  }
   $("coalLbl").textContent = v.coal ? "ON (sim)" : "OFF";
   $("coalBtn").setAttribute("aria-pressed", String(v.coal));
 
@@ -1020,12 +1031,12 @@ function syncUI() {
   $("ctrlLineB").setAttribute("stroke", pB ? "#34d399" : "#475569");
 
   // Left Status Hero
-  $("fpTime").textContent = `t = ${runner.t.toFixed(1)} s`;
+  $("fpTime").textContent = `t = ${curTime().toFixed(1)} s`;
   $("fpState").textContent = v.state;
   $("fpSub").textContent = v.state === "TRIP_FAULT" ? (FAULT_TEXT[v.fault] || v.fault) : (STATE_TEXT[v.state] || v.state);
   $("stateBanner").className = "state-banner " + (isTrip ? "trip" : isFault ? "fault" : v.state === "RUN" ? "run" : "");
   $("hbDot").className = "hb-dot" + (v.alive ? "" : " dead");
-  $("hbLbl").textContent = v.alive ? "100 ms" : "DEAD";
+  $("hbLbl").textContent = v.alive ? (liveMode ? "QNX LIVE" : "100 ms") : "DEAD";
 
   // 3-Layer Defense & Gates
   const tripA = v.state === "TRIP_GAS" || v.state === "TRIP_HIGH";
@@ -1042,10 +1053,11 @@ function syncUI() {
   setGate("cAlive", v.alive); setGate("cGas", Math.max(s1, s2) < 100); setGate("cTest", v.tested); setGate("cLock", v.locks.length === 0);
 
   // Bottom Stats & I/O
+  const ig = curInGas();
   $("peakVal").textContent = fmtPct(peakGas);
   $("statGas").textContent = `${fmtPct(s1)} / ${fmtPct(s2)} / ${fmtPct(g)}`;
-  $("statInGas").textContent = runner.inGas > 0 ? `${runner.inGas.toFixed(1)} s` : "0.0 s (safe)";
-  $("statInGas").className = "cf-v" + (runner.inGas > 0.5 ? " bad" : "");
+  $("statInGas").textContent = ig > 0 ? `${ig.toFixed(1)} s` : "0.0 s (safe)";
+  $("statInGas").className = "cf-v" + (ig > 0.5 ? " bad" : "");
 
   $("ioS1").textContent = fmtPct(s1); $("ioS2").textContent = fmtPct(s2);
   $("ioTrue").textContent = fmtPct(g); $("ioTrue").className = "io-v" + (g >= 200 ? " bad" : "");
@@ -1062,12 +1074,14 @@ function animateFrame(now) {
   const dt = Math.min(0.08, (now - lastRaf) / 1000);
   lastRaf = now;
 
-  if (!paused) {
+  if (!paused || liveMode) {
     animPhase += dt * (speed === 1 ? 1 : 1.45);
-    simAccum += dt * 1000 * speed;
-    while (simAccum >= 100) { simAccum -= 100; tickOnce(); }
+    if (!liveMode) {
+      simAccum += dt * 1000 * speed;
+      while (simAccum >= 100) { simAccum -= 100; tickOnce(); }
+    }
 
-    const v = runner.view();
+    const v = curView();
     const airOff = -(animPhase * 42) % 36;
     $("airStream1").setAttribute("stroke-dashoffset", airOff.toFixed(1));
     $("airStream2").setAttribute("stroke-dashoffset", (airOff * 1.2).toFixed(1));
@@ -1287,6 +1301,7 @@ $("coalBtn").addEventListener("click", () => {
 
 const SC_KEYS = ["leak", "bag1", "air", "bridge1", "jam", "bags", "bridge2", "kill"];
 window.addEventListener("keydown", (e) => {
+  if (liveMode) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target.tagName === "INPUT") return;
   if (e.code === "Space") { e.preventDefault(); setPaused(!paused); }
@@ -1310,10 +1325,78 @@ window.hmi = {
   ackAll: () => { alarms.forEach(a => a.ack = true); renderAlarms(); }
 };
 
+async function pollLive() {
+  try {
+    const r = await fetch("status.json", { cache: "no-store" });
+    if (!r.ok) throw 0;
+    const s = await r.json();
+    const locks = /TRIP_HIGH|TRIP_FAULT|TAMPER/.test(s.state || "") ? [s.state] : [];
+    liveView = {
+      state: s.state || "DEAD", fault: s.why || "none", motor: !!s.motor, gas: s.gas || 0,
+      sensors: Array.isArray(s.sensors) ? s.sensors : [0, 0], tested: !!s.tested, coal: s.coal !== false,
+      alive: s.state !== "DEAD", cheat: "", bridge: 0, simple: !!s.simple,
+      permit: PERMIT_MAP[s.state] || 0, jammed: false, locks, guarded: s.guarded !== false
+    };
+    const t = curTime(), s1 = liveView.sensors[0], s2 = liveView.sensors[1], g = liveView.gas;
+    if (liveView.motor && g >= 200) liveInGas += 0.25;
+    peakGas = Math.max(peakGas, g, s1, s2);
+    history.push({ t, s1, s2, g, motor: liveView.motor, danger: liveView.motor && g >= 200 });
+    if (history.length > HIST_LEN) history.shift();
+    if (liveView.state !== prevState) {
+      if (liveView.state === "TRIP_GAS" || liveView.state === "TRIP_HIGH") addChartMark(liveView.state, "#ef4444");
+      else if (liveView.state === "TRIP_FAULT") addChartMark("FAULT", "#f59e0b");
+      else if (liveView.state === "TAMPER" || liveView.state === "DEAD") addChartMark(liveView.state, "#ef4444");
+      else if (liveView.state === "RUN" && prevState) addChartMark("RUN", "#34d399");
+      prevState = liveView.state;
+    }
+    if (!liveView.guarded) setTicker("crew", "UNGUARDED", "Live davy-view connected without QNX security policy (DAVY_UNGUARDED=1).");
+    else setTicker(liveView.state === "RUN" ? "ok" : /TRIP|TAMPER|DEAD/.test(liveView.state) ? "stop" : "", "LIVE QNX", `Read-only telemetry from davy-view · ${STATE_TEXT[liveView.state] || liveView.state}`);
+    try {
+      const rec = await (await fetch("record", { cache: "no-store" })).text();
+      const lines = [...rec.matchAll(/^(\d{4}-\S+Z) (\w+) \S+ ?(\w*)/gm)].map(m => m.slice(1));
+      const sig = lines.slice(-10).map(m => m.join(" ")).join("|");
+      if (sig !== lastRecordSig) {
+        lastRecordSig = sig;
+        alarms = lines.slice(-12).reverse().map(([at, st, why], i) => ({
+          id: i + 1, t: new Date(at).toLocaleTimeString([], { hour12: false }),
+          pri: /TRIP_GAS|TRIP_HIGH|TAMPER|DEAD/.test(st) ? 1 : st === "TRIP_FAULT" ? 2 : 3,
+          tag: st, msg: st === "TRIP_FAULT" && FAULT_TEXT[why] ? FAULT_TEXT[why] : (STATE_TEXT[st] || st),
+          active: i === 0 && /TRIP|TAMPER|DEAD/.test(st), ack: false
+        }));
+        renderAlarms();
+      }
+    } catch {}
+    syncUI();
+  } catch {
+    liveView = { state: "DEAD", fault: "none", motor: false, gas: 0, sensors: [0, 0], tested: false, coal: true, alive: false, cheat: "", bridge: 0, simple: false, permit: 0, jammed: false, locks: [], guarded: true };
+    setTicker("stop", "OFFLINE", "Lost connection to davy-view (/status.json).");
+    syncUI();
+  }
+  setTimeout(pollLive, 250);
+}
+
 const q = new URLSearchParams(location.search);
-if (q.get("speed")) setSpeed(q.get("speed"));
-if (q.get("coal") === "off") coalOff = true;
-loadScenario(q.get("card") || "shift", { coalOff });
+try {
+  const probe = await fetch("status.json", { cache: "no-store" });
+  const data = probe.ok ? await probe.json() : null;
+  if (data && typeof data.state === "string") {
+    liveMode = true; liveStart = performance.now();
+    $("brandSub").textContent = "LIVE · QNX davy-view (/status.json & /record)";
+    $("brandSub").style.color = "var(--green)";
+    $("scBadge").textContent = "LIVE · QNX SHARED MEMORY · 60 FPS VIEW";
+    $("ioMeta").textContent = "davy-view";
+    for (const id of ["recoverBtn", "startBtn", "resetBtn", "gasTestBtn", "restartBtn", "shiftBtn", "pauseBtn", "speedBtn", "coalBtn", "gasSlider"]) {
+      if ($(id)) $(id).disabled = true;
+    }
+    document.querySelectorAll("#scList button").forEach(b => (b.disabled = true));
+    $("link3d").href = "./index.html";
+    pollLive();
+  } else throw 0;
+} catch {
+  if (q.get("speed")) setSpeed(q.get("speed"));
+  if (q.get("coal") === "off") coalOff = true;
+  loadScenario(q.get("card") || "shift", { coalOff });
+}
 requestAnimationFrame(animateFrame);
 </script>
 </body>
