@@ -149,6 +149,8 @@ h3 { font: 600 14px/1.2 var(--head); margin: 14px 0 6px; color: var(--dim); lett
 .sheet.wide { max-width: 1040px; }
 .sheet::backdrop { background: rgba(0,0,0,0.6); }
 .sheet .close { float: right; }
+.sheet a { color: var(--qnx); }
+.sheet a:hover { color: var(--amber); }
 .reasons { padding-left: 20px; } .reasons p { margin: 0 0 4px; max-width: 70ch; color: #d6cfc2; }
 .exp-h { color: var(--amber) !important; }
 .note { color: var(--dim); font-size: 13px; }

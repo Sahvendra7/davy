@@ -846,6 +846,21 @@ function runOfficialRecovery() {
   setTicker("ok", "RECOVERY", "Official recovery scheduled: clear cheat → reset → 2.2% gas test → fresh Start.");
 }
 
+function crewMeta(text) {
+  const s = text.toLowerCase();
+  if (s.includes("bags over both")) return { isCheat: true, mark: "BAG S1+S2" };
+  if (s.includes("bag over")) return { isCheat: true, mark: "BAG S1" };
+  if (s.includes("compressed air")) return { isCheat: true, mark: "AIR JET" };
+  if (s.includes("breakers a and b")) return { isCheat: true, mark: "BRIDGE A+B" };
+  if (s.includes("breaker a")) return { isCheat: true, mark: "BRIDGE A" };
+  if (s.includes("wedges")) return { isCheat: true, mark: "WEDGE" };
+  if (s.includes("kills")) return { isCheat: true, mark: "SIGKILL" };
+  if (s.includes("restarts")) return { isCheat: false, mark: "RESTART" };
+  if (s.includes("wedge out")) return { isCheat: false, mark: "UNWEDGE" };
+  if (s.includes("presses start")) return { isCheat: false, mark: "START" };
+  return { isCheat: true, mark: "CHEAT" };
+}
+
 function tickOnce() {
   runner.step();
   const v = runner.view();
@@ -858,9 +873,16 @@ function tickOnce() {
   while (lastEventCount < runner.events.length) {
     const ev = runner.events[lastEventCount++];
     if (ev.who === "crew") {
-      pushAlarm(2, "CHEAT", ev.text);
-      setTicker("crew", "CHEAT", ev.text);
-      addChartMark(ev.text.split(" ").slice(0, 2).join(" "), "#f59e0b");
+      const cm = crewMeta(ev.text);
+      if (cm.isCheat) {
+        pushAlarm(2, "CHEAT", ev.text);
+        setTicker("crew", "CHEAT", ev.text);
+        addChartMark(cm.mark, "#f59e0b");
+      } else {
+        pushAlarm(3, "CREW", ev.text);
+        setTicker("ok", "CREW", ev.text);
+        addChartMark(cm.mark, "#38bdf8");
+      }
     } else if (ev.who === "official") {
       pushAlarm(3, "OFFICIAL", ev.text);
       setTicker("ok", "OFFICIAL", ev.text);
