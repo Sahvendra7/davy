@@ -13,4 +13,8 @@ LOAD=
 [ "$DAVY_COAL" ] && LOAD="$LOAD export DAVY_COAL=$DAVY_COAL;"
 [ "$POWER_UID" ] && LOAD="$LOAD export POWER_UID=$POWER_UID;" # separate users, for measuring only
 [ "$RIG_UID" ] && LOAD="$LOAD export RIG_UID=$RIG_UID;"
+if [ -z "$1" ]; then
+    PORT=${PORT:-8077}
+    exec env SSH_FWD="-L 127.0.0.1:$PORT:127.0.0.1:$PORT" qnx/ssh.sh "cd /data/davy || exit 1; $LOAD PORT=$PORT sh davy.sh"
+fi
 exec qnx/ssh.sh "cd /data/davy || exit 1; $LOAD sh davy.sh $1"

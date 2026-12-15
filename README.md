@@ -5,13 +5,14 @@
 > **Quick summary** · QNX Global Hackathon 2026
 >
 > - **Live 3D demo:** https://sahvendra7.github.io/davy/ (offline, runs in the browser)
+> - **Live 2D Safety Console:** https://sahvendra7.github.io/davy/hmi.html (2D heading cutaway, oscilloscope & 3D ↔ 2D switcher)
 > - **Demo video (2:50):** _YouTube link coming soon_
 > - **Quick start:**
 >
 > ```bash
 > make && make test                       # build and test on the Mac
 > ./judge.sh qnx && ./judge.sh security   # run on QNX 8.0.5 and check root confinement
-> python3 -m http.server 8078 -d web      # open http://localhost:8078 for the 3D demo
+> python3 -m http.server 8078 -d web      # open localhost:8078 (3D) or /hmi.html (2D)
 > ```
 
 [![Davy's 3D mine demo: a coal-cutting machine in a simulated heading, with the cheats on the left and Davy's live state on the right](docs/hero.png)](https://sahvendra7.github.io/davy/)
@@ -133,7 +134,7 @@ make cheat         # every cheat, end to end (a few minutes)
 ./judge.sh         # both, and the release build, with each run's output and a scorecard in evidence/
 ```
 
-To cheat it yourself with buttons, open [web/index.html](web/index.html) in a browser.
+To cheat it yourself with buttons, open [web/index.html](web/index.html) (3D Mine) or [web/hmi.html](web/hmi.html) (2D Safety Console) in a browser. Both pages also connect automatically to live QNX telemetry (`/status.json` & `/record`) when served by `davy-view` on port `8077`.
 
 ## The cheats
 
