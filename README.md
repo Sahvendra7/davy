@@ -16,6 +16,9 @@
 
 [![Davy's 3D mine demo: a coal-cutting machine in a simulated heading, with the cheats on the left and Davy's live state on the right](docs/hero.png)](https://sahvendra7.github.io/davy/)
 
+> **Whole-system confinement:** the [`system-confinement`](https://github.com/Sahvendra7/davy/tree/system-confinement) branch boots a QNX image where every service has its own type, with `policy/system.secpol` loaded from `/proc/boot/secpol.bin`.
+> It passes 55/55 system, 27/27 security and 134/134 policy checks, and console `root` stays confined ([scorecard](https://github.com/Sahvendra7/davy/blob/system-confinement/evidence/2026-12-14-f5ea2d6-system/SYSTEM_SCORECARD.md)).
+
 > **Simulation.** Davy runs on QNX 8.0.5 (ARM, in QEMU) and on a Mac, against a simulated machine with two simulated gas
 > sensors. It has no physical methane sensor, drives no real machine, is not certified, and must never be used in a mine.
 
