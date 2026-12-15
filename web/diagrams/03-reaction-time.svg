@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="860" viewBox="0 0 1400 860" font-family="'DIN Alternate','Bahnschrift','Arial Narrow',Arial,sans-serif">
+<title>Reaction time: gas over 2.00% to both breakers open, 8 runs per condition (commit 1d90cf6, 13 Dec 2026)</title>
+<defs><style>
+ text{fill:#ece6da} .t{font-size:28px;font-weight:700} .s{font-size:15px;fill:#cfc8bb} .lab{font-size:16px;font-weight:700;text-anchor:end} .sub{font-size:13px;fill:#a49c8e;text-anchor:end}
+ .ax{font-size:13px;fill:#a49c8e;text-anchor:middle} .m{font-family:'SF Mono',Menlo,monospace;font-size:12px;fill:#a49c8e}
+ .grid{stroke:#2a2723;stroke-width:1} .mac{fill:#a49c8e;fill-opacity:.75} .qnx{fill:#6fa8c8;fill-opacity:.8} .med{stroke:#ece6da;stroke-width:3}
+</style></defs>
+<rect width="1400" height="860" fill="#141210"/>
+<text x="40" y="50" class="t">From gas over 2.00% to both breakers open</text>
+<text x="40" y="78" class="s">Each dot is one trip (8 per row); the white bar is the median the scorecard reports. Busy: with busy programs running below Davy's priority. Davy's budget is 310 ms.</text>
+<!-- grid: x = 300 + 4*ms -->
+<g class="grid"><line x1="300" y1="110" x2="300" y2="700"/><line x1="500" y1="110" x2="500" y2="700"/><line x1="700" y1="110" x2="700" y2="700"/><line x1="900" y1="110" x2="900" y2="700"/><line x1="1100" y1="110" x2="1100" y2="700"/><line x1="1300" y1="110" x2="1300" y2="700"/></g>
+<g class="ax"><text x="300" y="724">0 ms</text><text x="500" y="724">50</text><text x="700" y="724">100</text><text x="900" y="724">150</text><text x="1100" y="724">200</text><text x="1300" y="724">250</text></g>
+<!-- group labels -->
+<text x="40" y="150" class="s" font-weight="700">Mac (macOS)</text>
+<text x="40" y="290" class="s" font-weight="700">QNX, no policy</text>
+<text x="40" y="430" class="s" font-weight="700">QNX, policy loaded</text>
+<text x="40" y="570" class="s" font-weight="700">QNX, policy, release build</text>
+<g>
+ <text x="280" y="150" class="lab">idle</text><text x="280" y="210" class="lab">busy</text>
+ <text x="280" y="290" class="lab">idle</text><text x="280" y="350" class="lab">busy</text>
+ <text x="280" y="430" class="lab">idle</text><text x="280" y="490" class="lab">busy</text>
+ <text x="280" y="570" class="lab">idle</text><text x="280" y="630" class="lab">busy</text>
+</g>
+<!-- Mac idle 146 144 150 145 144 155 50 38 ; median 144 -->
+<g class="mac"><circle cx="884" cy="140" r="6"/><circle cx="876" cy="148" r="6"/><circle cx="900" cy="144" r="6"/><circle cx="880" cy="136" r="6"/><circle cx="876" cy="132" r="6"/><circle cx="920" cy="144" r="6"/><circle cx="500" cy="144" r="6"/><circle cx="452" cy="144" r="6"/></g>
+<line x1="876" y1="126" x2="876" y2="162" class="med"/><text x="1340" y="150" class="sub">144</text>
+<!-- Mac busy 135 137 126 204 203 203 102 102 ; median 135 -->
+<g class="mac"><circle cx="840" cy="204" r="6"/><circle cx="848" cy="210" r="6"/><circle cx="804" cy="204" r="6"/><circle cx="1116" cy="204" r="6"/><circle cx="1112" cy="212" r="6"/><circle cx="1112" cy="198" r="6"/><circle cx="708" cy="200" r="6"/><circle cx="708" cy="210" r="6"/></g>
+<line x1="840" y1="186" x2="840" y2="222" class="med"/><text x="1340" y="210" class="sub">135</text>
+<!-- QNX np idle 163 169 172 168 154 123 117 204 ; median 163 -->
+<g class="qnx"><circle cx="952" cy="284" r="6"/><circle cx="976" cy="280" r="6"/><circle cx="988" cy="290" r="6"/><circle cx="972" cy="292" r="6"/><circle cx="916" cy="284" r="6"/><circle cx="792" cy="284" r="6"/><circle cx="768" cy="284" r="6"/><circle cx="1116" cy="284" r="6"/></g>
+<line x1="952" y1="266" x2="952" y2="302" class="med"/><text x="1340" y="290" class="sub">163</text>
+<!-- QNX np busy 203 202 204 204 207 202 203 203 ; median 203 -->
+<g class="qnx"><circle cx="1112" cy="338" r="6"/><circle cx="1108" cy="350" r="6"/><circle cx="1116" cy="344" r="6"/><circle cx="1116" cy="356" r="6"/><circle cx="1128" cy="344" r="6"/><circle cx="1108" cy="338" r="6"/><circle cx="1112" cy="350" r="6"/><circle cx="1112" cy="362" r="6"/></g>
+<line x1="1112" y1="326" x2="1112" y2="362" class="med"/><text x="1340" y="350" class="sub">203</text>
+<!-- policy idle 201 207 203 203 203 203 204 202 ; median 203 -->
+<g class="qnx"><circle cx="1104" cy="424" r="6"/><circle cx="1128" cy="424" r="6"/><circle cx="1112" cy="416" r="6"/><circle cx="1112" cy="424" r="6"/><circle cx="1112" cy="432" r="6"/><circle cx="1112" cy="440" r="6"/><circle cx="1116" cy="430" r="6"/><circle cx="1108" cy="432" r="6"/></g>
+<line x1="1112" y1="406" x2="1112" y2="442" class="med"/><text x="1340" y="430" class="sub">203</text>
+<!-- policy busy 203 202 204 203 204 203 205 203 ; median 203 -->
+<g class="qnx"><circle cx="1112" cy="476" r="6"/><circle cx="1108" cy="484" r="6"/><circle cx="1116" cy="478" r="6"/><circle cx="1112" cy="484" r="6"/><circle cx="1116" cy="490" r="6"/><circle cx="1112" cy="492" r="6"/><circle cx="1120" cy="484" r="6"/><circle cx="1112" cy="500" r="6"/></g>
+<line x1="1112" y1="466" x2="1112" y2="502" class="med"/><text x="1340" y="490" class="sub">203</text>
+<!-- release idle 144 164 166 187 202 205 206 205 ; median 187 -->
+<g class="qnx"><circle cx="876" cy="564" r="6"/><circle cx="956" cy="564" r="6"/><circle cx="964" cy="572" r="6"/><circle cx="1048" cy="564" r="6"/><circle cx="1108" cy="564" r="6"/><circle cx="1120" cy="560" r="6"/><circle cx="1124" cy="572" r="6"/><circle cx="1120" cy="572" r="6"/></g>
+<line x1="1048" y1="546" x2="1048" y2="582" class="med"/><text x="1340" y="570" class="sub">187</text>
+<!-- release busy 204 204 204 203 203 204 203 203 ; median 203 -->
+<g class="qnx"><circle cx="1116" cy="618" r="6"/><circle cx="1116" cy="626" r="6"/><circle cx="1116" cy="634" r="6"/><circle cx="1112" cy="618" r="6"/><circle cx="1112" cy="626" r="6"/><circle cx="1116" cy="642" r="6"/><circle cx="1112" cy="634" r="6"/><circle cx="1112" cy="642" r="6"/></g>
+<line x1="1112" y1="606" x2="1112" y2="642" class="med"/><text x="1340" y="630" class="sub">203</text>
+<text x="1340" y="118" class="sub">median ms</text>
+<!-- notes -->
+<text x="40" y="770" class="s">QNX rows are guest time in a QEMU aarch64 virtual machine on a Mac, not target hardware. Without the policy, 2 of 77 checks failed (the gas-test check got "silent" where it wanted "failed_test").</text>
+<text x="40" y="794" class="s">With the policy, 133 of 133 passed. Mac and QNX ran on different machines (one real, one emulated), so the rows show each setup's own spread, not a speed race.</text>
+<text x="40" y="830" class="m">Source: davy/evidence/2026-12-13-1d90cf6-{mac,qnx}/ (judge.sh), newest logs; older 24108f3 and b98e699 runs not used.</text>
+</svg>

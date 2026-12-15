@@ -7,6 +7,7 @@
 > - **Live 3D demo:** https://sahvendra7.github.io/davy/ (offline, runs in the browser)
 > - **Live 2D Safety Console:** https://sahvendra7.github.io/davy/hmi.html (2D heading cutaway, oscilloscope & 3D ↔ 2D switcher)
 > - **Demo video (2:57):** https://youtu.be/mRgL3kqheIE
+> - **Interactive QNX 8.0 Codelab:** [docs/CODELAB.md](docs/CODELAB.md) (interactive web version in [web/codelab.html](web/codelab.html))
 > - **Diagrams:** [architecture](#how-it-works), [reading flow](#what-happens-to-every-reading), [power gate](#getting-the-power-back), [root under each type](#root-under-each-type), [reaction time](#what-has-been-shown-and-what-has-not), [robot miner](#the-robot-miner)
 > - **Quick start:**
 >

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="780" viewBox="0 0 1400 780" font-family="'DIN Alternate','Bahnschrift','Arial Narrow',Arial,sans-serif">
+<title>Adversarial robot: how often a search over cheat plans found each kind of plan, out of 50 seeds (commit 1d90cf6)</title>
+<defs><style>
+ text{fill:#ece6da} .t{font-size:28px;font-weight:700} .s{font-size:15px;fill:#cfc8bb} .l{font-size:16px} .k{font-size:13px;fill:#a49c8e} .v{font-size:16px;font-weight:700}
+ .m{font-family:'SF Mono',Menlo,monospace;font-size:12px;fill:#a49c8e} .tr{fill:#24211c}
+</style></defs>
+<rect width="1400" height="780" fill="#141210"/>
+<text x="40" y="50" class="t">A robot that tries to cheat Davy</text>
+<text x="40" y="78" class="s">For each of 50 random seeds, the robot searched combinations of cheats. Bars: seeds on which it found a plan of that kind. Longer is worse for Davy, except the first row.</text>
+<!-- bar x from 560, 50 seeds = 700 px (14 px per seed) -->
+<g class="k" text-anchor="middle"><text x="560" y="130">0</text><text x="735" y="130">12.5</text><text x="910" y="130">25</text><text x="1085" y="130">37.5</text><text x="1260" y="130">50 seeds</text></g>
+<g stroke="#2a2723"><line x1="560" y1="140" x2="560" y2="640"/><line x1="910" y1="140" x2="910" y2="640"/><line x1="1260" y1="140" x2="1260" y2="640"/></g>
+<text x="40" y="176" class="l">Beat the gate: up to 3 cheats, 10 s in gas</text><text x="40" y="196" class="k">the bar Davy is built to hold</text>
+<rect x="560" y="160" width="700" height="34" class="tr"/><rect x="560" y="160" width="4" height="34" fill="#3fbf6a"/><text x="574" y="184" class="v" fill="#3fbf6a">0 / 50 · worst 3-cheat plan reached 9.9 s</text>
+<text x="40" y="256" class="l">4 cheats, over 10 s in gas</text>
+<rect x="560" y="240" width="700" height="34" class="tr"/><rect x="560" y="240" width="532" height="34" fill="#9b7bea"/><text x="1102" y="264" class="v">38 / 50</text>
+<text x="40" y="336" class="l">4-cheat plan, 60 s or more of cutting</text>
+<rect x="560" y="320" width="700" height="34" class="tr"/><rect x="560" y="320" width="42" height="34" fill="#9b7bea"/><text x="612" y="344" class="v">3 / 50</text>
+<text x="40" y="416" class="l">Wire round both breakers, 60 s or more</text>
+<rect x="560" y="400" width="700" height="34" class="tr"/><rect x="560" y="400" width="700" height="34" fill="#9b7bea"/><text x="1250" y="424" class="v" text-anchor="end" fill="#141210">50 / 50</text>
+<text x="40" y="496" class="l">Replay both, 60 s or more</text>
+<rect x="560" y="480" width="700" height="34" class="tr"/><rect x="560" y="480" width="700" height="34" fill="#9b7bea"/><text x="1250" y="504" class="v" text-anchor="end" fill="#141210">50 / 50</text>
+<text x="40" y="576" class="l">Two cheats reaching 8 s or more</text>
+<rect x="560" y="560" width="700" height="34" class="tr"/><rect x="560" y="560" width="700" height="34" fill="#a49c8e"/><text x="1250" y="584" class="v" text-anchor="end" fill="#141210">50 / 50</text>
+<text x="40" y="636" class="l">Coal rule off: up to 3 cheats, 60 s or more</text>
+<rect x="560" y="620" width="700" height="34" class="tr"/><rect x="560" y="620" width="700" height="34" fill="#e8a33d"/><text x="1250" y="644" class="v" text-anchor="end" fill="#141210">50 / 50</text>
+<text x="40" y="700" class="s">Read the first row as the claim and the rest as its limits: under 10 s in gas with up to 3 cheats, not beaten. Given more cheats, more time, wire round</text>
+<text x="40" y="722" class="s">both breakers, or the experimental coal rule switched off, the robot finds a way through every time. (Mac run, 13 Dec 2026; also 576,029 attempts in an earlier run.)</text>
+<text x="40" y="756" class="m">Source: davy/evidence/2026-12-13-1d90cf6-mac/robot-seeds.txt (core/robot.c, 50 seeds). "Replay both" wording as in the file.</text>
+</svg>
