@@ -219,14 +219,26 @@ function setPaused(p) {
   const b = $("pauseBtn");
   if (b) { b.textContent = paused ? "Resume" : "Pause"; b.setAttribute("aria-pressed", String(paused)); }
 }
+function syncHmiLink(id) {
+  const a = $("hmiLink");
+  if (!a) return;
+  const activeId = id ?? runner?.sc?.id ?? recorded?.id ?? "shift";
+  const sc = SCENARIOS.find((s) => s.id === activeId && s.live !== false);
+  const qs = new URLSearchParams();
+  if (sc) qs.set("card", sc.id);
+  if (speed > 1) qs.set("speed", String(speed));
+  const q = qs.toString();
+  a.href = q ? `./hmi.html?${q}` : "./hmi.html";
+}
 $("pauseBtn").onclick = () => { if (!liveMode) setPaused(!paused); };
-$("speed").value = String(speed); $("speed").onchange = (e) => (speed = +e.target.value);
+$("speed").value = String(speed); $("speed").onchange = (e) => { speed = +e.target.value; syncHmiLink(); };
 const SHIFT = { id: "shift", steps: [], len: 0 };
 
 function load(id, { keepCam = false } = {}) {
   if (liveMode) return;
   setPaused(false);
   const sc = SCENARIOS.find((s) => s.id === id) || SHIFT;
+  syncHmiLink(sc.id);
   document.querySelectorAll(".card").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.id === id)));
   document.querySelectorAll("[data-act]").forEach((b) => b.setAttribute("aria-pressed", "false"));
   clearTimeout(tagTimer);

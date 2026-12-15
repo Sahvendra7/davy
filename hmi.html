@@ -1,0 +1,1298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Davy — 2D Underground Safety Console (QNX 8.0)</title>
+<style>
+  :root {
+    --bg: #0b0e13;
+    --surface: #121721;
+    --surface-2: #171e2b;
+    --surface-3: #0e121a;
+    --border: #242d3d;
+    --border-hi: #344157;
+    --ink: #f1efe9;
+    --muted: #8f9bad;
+    --brass: #f2c14e;
+    --brass-dim: rgba(242, 193, 78, 0.14);
+    --cyan: #38bdf8;
+    --cyan-dim: rgba(56, 189, 248, 0.13);
+    --green: #34d399;
+    --green-dim: rgba(52, 211, 153, 0.14);
+    --amber: #f59e0b;
+    --amber-dim: rgba(245, 158, 11, 0.16);
+    --red: #ef4444;
+    --red-dim: rgba(239, 68, 68, 0.18);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%; width: 100%; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--sans); font-size: 13px; line-height: 1.32;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 3-Column Davy Mine Console Shell */
+  .shell {
+    display: grid;
+    grid-template-rows: 52px 1fr 24px;
+    height: 100vh; width: 100vw;
+    padding: 8px; gap: 8px;
+  }
+
+  /* Top Command Header */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 0 14px;
+    background: linear-gradient(180deg, #171d28 0%, #121721 100%);
+    border: 1px solid var(--border); border-radius: 8px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 6px;
+    background: var(--brass-dim); border: 1px solid rgba(242,193,78,0.45);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .brand-title { font-size: 14.5px; font-weight: 800; letter-spacing: 0.04em; color: var(--ink); }
+  .brand-sub { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+
+  /* Head-to-Head Verdict Pills in Topbar */
+  .vs-bar { display: flex; align-items: center; gap: 8px; flex: 1; justify-content: center; max-width: 720px; }
+  .vs-pill {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 12px; border-radius: 6px;
+    background: var(--surface-3); border: 1px solid var(--border);
+    font-family: var(--mono); font-size: 11px; white-space: nowrap;
+  }
+  .vs-pill .k { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .vs-pill .v { font-weight: 800; color: var(--ink); }
+  .vs-pill.safe { border-color: rgba(52,211,153,0.55); background: var(--green-dim); }
+  .vs-pill.safe .v { color: var(--green); }
+  .vs-pill.danger { border-color: rgba(239,68,68,0.75); background: var(--red-dim); }
+  .vs-pill.danger .v { color: #fca5a5; }
+  .vs-pill.warn { border-color: rgba(245,158,11,0.6); background: var(--amber-dim); }
+  .vs-pill.warn .v { color: var(--brass); }
+
+  .top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+  /* Main 3-Column Body */
+  .workspace {
+    display: grid;
+    grid-template-columns: 274px 1fr 296px;
+    gap: 8px; min-height: 0;
+  }
+  .col { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .center-col { display: grid; grid-template-rows: 1.42fr 1fr; gap: 8px; min-height: 0; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    display: flex; flex-direction: column;
+    min-height: 0; overflow: hidden;
+  }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 7px 11px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .card-title { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #dbe2ec; }
+  .card-meta { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+
+  /* Buttons */
+  .btn {
+    border: 1px solid var(--border-hi);
+    background: #1b2434; color: var(--ink);
+    padding: 5px 10px; border-radius: 5px;
+    font-family: var(--sans); font-size: 11.5px; font-weight: 600;
+    cursor: pointer; transition: background 0.12s, border-color 0.12s, transform 0.06s;
+    text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    user-select: none;
+  }
+  .btn:hover { background: #243044; border-color: #4b5d7a; }
+  .btn:active { transform: translateY(1px); }
+  .btn.brass { background: rgba(242,193,78,0.16); border-color: rgba(242,193,78,0.6); color: var(--brass); }
+  .btn.brass:hover { background: rgba(242,193,78,0.25); }
+  .btn.green { background: var(--green-dim); border-color: rgba(52,211,153,0.55); color: var(--green); }
+  .btn.green:hover { background: rgba(52,211,153,0.22); }
+  .btn.sm { padding: 3.5px 8px; font-size: 11px; }
+
+  /* Left Column: Status Hero + Controls */
+  .status-hero {
+    padding: 10px 11px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .state-banner {
+    padding: 10px 12px; border-radius: 6px;
+    background: var(--surface-3); border: 1px solid var(--border-hi);
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .state-banner.run { background: var(--green-dim); border-color: rgba(52,211,153,0.55); }
+  .state-banner.fault { background: var(--amber-dim); border-color: rgba(245,158,11,0.65); }
+  .state-banner.trip { background: var(--red-dim); border-color: rgba(239,68,68,0.75); }
+  .state-code { font-family: var(--mono); font-size: 16px; font-weight: 800; letter-spacing: 0.04em; }
+  .state-banner.run .state-code { color: var(--green); }
+  .state-banner.fault .state-code { color: var(--brass); }
+  .state-banner.trip .state-code { color: #fca5a5; }
+  .state-desc { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .hb-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0; }
+  .hb-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .hb-dot.dead { background: var(--red); box-shadow: 0 0 8px var(--red); }
+  .hb-lbl { font-family: var(--mono); font-size: 9.5px; color: var(--muted); }
+
+  .ctl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+  /* Left Column: Scenarios List */
+  .sc-list { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+  .sc-btn {
+    width: 100%; text-align: left;
+    display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 8px;
+    padding: 7px 9px; border-radius: 5px;
+    background: var(--surface-3); border: 1px solid var(--border);
+    color: var(--ink); cursor: pointer; font-family: var(--sans);
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .sc-btn:hover { background: #192231; border-color: var(--border-hi); }
+  .sc-btn.active { background: rgba(56,189,248,0.13); border-color: var(--cyan); }
+  .sc-num { font-family: var(--mono); font-size: 10.5px; color: var(--muted); font-weight: 700; }
+  .sc-name { font-size: 12px; font-weight: 600; }
+  .sc-tag {
+    font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+    padding: 1.5px 5px; border-radius: 3px; text-transform: uppercase;
+  }
+  .sc-tag.ok { background: var(--green-dim); color: var(--green); }
+  .sc-tag.cheat { background: var(--amber-dim); color: var(--brass); }
+  .sc-tag.defeat { background: var(--red-dim); color: #fca5a5; }
+
+  .sandbox-box {
+    padding: 8px 10px; border-top: 1px solid var(--border);
+    background: var(--surface-3); display: flex; flex-direction: column; gap: 6px;
+  }
+  .slider-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+  .slider-row input { flex: 1; accent-color: var(--brass); cursor: pointer; }
+  .slider-val { font-family: var(--mono); font-weight: 700; color: var(--brass); width: 42px; text-align: right; }
+  .coal-row { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); }
+
+  /* Center: Narrative Bar + 2D Mine Cutaway */
+  .ticker {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 6px 12px; background: var(--surface-3); border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .ticker-l { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .t-badge {
+    font-family: var(--mono); font-size: 10px; font-weight: 800;
+    padding: 2px 7px; border-radius: 3px; text-transform: uppercase;
+    background: var(--cyan-dim); color: var(--cyan); border: 1px solid rgba(56,189,248,0.4);
+    white-space: nowrap;
+  }
+  .t-badge.crew { background: var(--amber-dim); color: var(--brass); border-color: rgba(245,158,11,0.5); }
+  .t-badge.stop { background: var(--red-dim); color: #fca5a5; border-color: rgba(239,68,68,0.6); }
+  .t-badge.ok { background: var(--green-dim); color: var(--green); border-color: rgba(52,211,153,0.5); }
+  .t-msg { font-size: 12px; font-weight: 500; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prog { width: 110px; height: 5px; background: #1e2736; border-radius: 3px; overflow: hidden; flex-shrink: 0; }
+  .prog-fill { height: 100%; width: 0%; background: var(--brass); transition: width 0.1s linear; }
+
+  .defeat-bar {
+    display: none; padding: 5px 12px; background: rgba(239,68,68,0.22);
+    border-bottom: 1px solid rgba(239,68,68,0.65); color: #fecaca;
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    justify-content: space-between; align-items: center; flex-shrink: 0;
+  }
+  .defeat-bar.show { display: flex; }
+
+  .svg-stage {
+    flex: 1; min-height: 0; background: radial-gradient(ellipse at 65% 45%, #161d29 0%, #0d1118 75%);
+    display: flex; align-items: center; justify-content: center; padding: 4px 6px;
+  }
+  svg#proc { width: 100%; height: 100%; display: block; }
+
+  /* Center: Oscilloscope Strip Chart */
+  .chart-wrap { flex: 1; min-height: 0; position: relative; padding: 6px 10px 4px; background: #0d1118; display: flex; flex-direction: column; }
+  canvas#chart { width: 100%; flex: 1; min-height: 110px; display: block; cursor: crosshair; }
+  .chart-tip {
+    position: absolute; pointer-events: none; display: none;
+    background: rgba(15, 20, 29, 0.96); color: var(--ink);
+    border: 1px solid var(--brass); border-radius: 5px;
+    padding: 6px 9px; font-family: var(--mono); font-size: 11px; line-height: 1.45;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.55); z-index: 5; white-space: nowrap;
+  }
+  .chart-foot {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    padding: 6px 12px; background: var(--surface-2); border-top: 1px solid var(--border);
+    font-size: 11px;
+  }
+  .cf-k { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .cf-v { font-family: var(--mono); font-weight: 700; color: var(--cyan); margin-top: 1px; }
+  .cf-v.bad { color: #fca5a5; }
+
+  /* Right Column: Alarms + 3-Layer Matrix + I/O */
+  .alarm-list { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 4px; background: var(--surface-3); }
+  .alarm-item {
+    padding: 6px 8px; border-radius: 5px; cursor: pointer;
+    background: var(--surface); border: 1px solid var(--border);
+    border-left: 3px solid var(--muted); font-size: 11px;
+  }
+  .alarm-item.p1 { border-left-color: var(--red); background: rgba(239,68,68,0.10); }
+  .alarm-item.p2 { border-left-color: var(--amber); background: rgba(245,158,11,0.10); }
+  .alarm-item.p3 { border-left-color: var(--green); }
+  .alarm-item.ack { opacity: 0.58; }
+  .alarm-top { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: var(--muted); margin-bottom: 2px; }
+  .alarm-top b { color: var(--ink); }
+  .alarm-empty { color: var(--muted); font-size: 11.5px; padding: 10px 6px; font-style: italic; }
+
+  .layers-box { padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .layer-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 5px 8px; border-radius: 5px; background: var(--surface-3); border: 1px solid var(--border);
+    font-size: 11px;
+  }
+  .layer-row.tripped { border-color: rgba(239,68,68,0.7); background: var(--red-dim); }
+  .layer-row.warn { border-color: rgba(245,158,11,0.6); background: var(--amber-dim); }
+  .l-pill { font-family: var(--mono); font-size: 10px; font-weight: 700; color: var(--green); }
+  .layer-row.tripped .l-pill { color: #fca5a5; }
+  .layer-row.warn .l-pill { color: var(--brass); }
+
+  .gates-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 2px; }
+  .gate {
+    display: flex; align-items: center; gap: 6px; padding: 4px 7px; border-radius: 4px;
+    background: var(--surface-3); border: 1px solid var(--border); font-size: 10.5px; color: #cbd5e1;
+  }
+  .g-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+  .g-dot.fail { background: var(--red); }
+
+  .io-list { padding: 6px 10px; overflow-y: auto; font-size: 11px; background: var(--surface-3); }
+  .io-r { display: grid; grid-template-columns: 38px 1fr auto; gap: 6px; padding: 2.5px 0; border-bottom: 1px solid rgba(36,45,61,0.7); }
+  .io-a { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+  .io-v { font-family: var(--mono); font-weight: 700; color: var(--cyan); }
+  .io-v.bad { color: #fca5a5; }
+  .io-v.ok { color: var(--green); }
+
+  .footer {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0 6px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); gap: 8px;
+  }
+
+  /* Responsive Tablet & Mobile */
+  @media (max-width: 1180px) {
+    html, body { height: auto; overflow-y: auto; overflow-x: hidden; }
+    .shell { height: auto; min-height: 100vh; grid-template-rows: auto auto auto; }
+    .topbar { flex-wrap: wrap; padding: 8px 12px; }
+    .vs-bar { order: 3; width: 100%; max-width: none; justify-content: flex-start; flex-wrap: wrap; }
+    .workspace { grid-template-columns: 1fr; }
+    .center-col { grid-template-rows: auto auto; order: -1; }
+    .svg-stage { min-height: 300px; }
+    .chart-wrap { min-height: 210px; }
+    .sc-list { display: grid; grid-template-columns: 1fr 1fr; max-height: none; }
+    .alarm-list { max-height: 170px; }
+  }
+  @media (max-width: 680px) {
+    .shell { padding: 6px; gap: 6px; }
+    .brand-sub, .prog { display: none; }
+    .sc-list { grid-template-columns: 1fr; }
+    .chart-foot { grid-template-columns: 1fr; gap: 4px; }
+    .btn { padding: 8px 10px; min-height: 36px; font-size: 12px; }
+    .sc-btn { padding: 10px; min-height: 40px; }
+    .footer { flex-direction: column; align-items: flex-start; padding-bottom: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <!-- TOP COMMAND BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="16" height="20" viewBox="0 0 16 20">
+          <rect x="3" y="14" width="10" height="4" rx="1.5" fill="#f2c14e"/>
+          <rect x="4" y="3" width="8" height="11" rx="2" fill="none" stroke="#f2c14e" stroke-width="1.4"/>
+          <path d="M8 5 Q10.5 9 8 13 Q5.5 9 8 5Z" fill="#38bdf8"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">DAVY <span style="color:var(--brass);font-weight:600">2D SAFETY CONSOLE</span></div>
+        <div class="brand-sub">QNX 8.0 · core/davy.c ↔ davy.js (140k-step parity)</div>
+      </div>
+    </div>
+
+    <div class="vs-bar">
+      <div class="vs-pill" id="vsNorm"><span class="k">Normal 1-Sensor</span><span class="v" id="vsNormTxt">CUTTING</span></div>
+      <div class="vs-pill safe" id="vsDavy"><span class="k">Davy Interlock</span><span class="v" id="vsDavyTxt">SAFE · CUTTING</span></div>
+    </div>
+
+    <div class="top-actions">
+      <button class="btn sm" id="pauseBtn" aria-pressed="false" title="Space">Pause</button>
+      <button class="btn sm" id="speedBtn" title="Simulation speed">1×</button>
+      <a class="btn sm brass" id="link3d" href="./index.html" title="Switch to the 3D Mine View">3D Mine ↗</a>
+    </div>
+  </header>
+
+  <!-- 3-COLUMN WORKSPACE -->
+  <div class="workspace">
+    <!-- LEFT RAIL: CONTROLLER + CHEAT DECK -->
+    <aside class="col">
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">Interlock Control</span>
+          <span class="card-meta" id="fpTime">t = 0.0 s</span>
+        </div>
+        <div class="status-hero">
+          <div class="state-banner run" id="stateBanner">
+            <div>
+              <div class="state-code" id="fpState">RUN</div>
+              <div class="state-desc" id="fpSub">Cutting — both breakers permitted</div>
+            </div>
+            <div class="hb-wrap">
+              <span class="hb-dot" id="hbDot"></span>
+              <span class="hb-lbl" id="hbLbl">100 ms</span>
+            </div>
+          </div>
+          <button class="btn green" id="recoverBtn" style="width:100%">↻ Official Recovery Sequence</button>
+          <div class="ctl-grid">
+            <button class="btn sm" id="startBtn" title="Shortcut: S">Start (Fresh)</button>
+            <button class="btn sm" id="resetBtn" title="Shortcut: R">Reset Lock</button>
+            <button class="btn sm" id="gasTestBtn" title="Shortcut: T">2.2% Gas Test</button>
+            <button class="btn sm" id="restartBtn">Restart Davy</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" style="flex:1">
+        <div class="card-head">
+          <span class="card-title">Try to Cheat It</span>
+          <button class="btn sm" id="shiftBtn" title="Reset to normal shift">Normal Shift</button>
+        </div>
+        <div class="sc-list" id="scList">
+          <button class="sc-btn" data-sc="leak"><span class="sc-num">1</span><span class="sc-name">Real Methane Leak</span><span class="sc-tag ok">Control</span></button>
+          <button class="sc-btn" data-sc="bag1"><span class="sc-num">2</span><span class="sc-name">Bag Sensor 1 (Pike River)</span><span class="sc-tag cheat">Caught</span></button>
+          <button class="sc-btn" data-sc="air"><span class="sc-num">3</span><span class="sc-name">Compressed Air Blast</span><span class="sc-tag cheat">Caught</span></button>
+          <button class="sc-btn" data-sc="bridge1"><span class="sc-num">4</span><span class="sc-name">Bridge Breaker A</span><span class="sc-tag cheat">Caught</span></button>
+          <button class="sc-btn" data-sc="jam"><span class="sc-num">5</span><span class="sc-name">Wedge Start Button</span><span class="sc-tag cheat">Rejected</span></button>
+          <button class="sc-btn" data-sc="bags"><span class="sc-num">6</span><span class="sc-name">Bag Both Sensors</span><span class="sc-tag cheat">Coal Rule</span></button>
+          <button class="sc-btn" data-sc="bridge2"><span class="sc-num">7</span><span class="sc-name">Bridge Both Breakers</span><span class="sc-tag defeat">Defeat</span></button>
+          <button class="sc-btn" data-sc="kill"><span class="sc-num">8</span><span class="sc-name">Kill Davy (SIGKILL)</span><span class="sc-tag ok">Fail-Safe</span></button>
+        </div>
+        <div class="sandbox-box">
+          <div class="slider-row">
+            <span>Manual CH₄</span>
+            <input type="range" id="gasSlider" min="40" max="340" step="10" value="40" aria-label="Manual target methane percentage">
+            <span class="slider-val" id="gasSliderVal">0.40%</span>
+          </div>
+          <div class="coal-row">
+            <span>Experimental coal rule <span style="color:var(--brass)" id="coalLbl">ON (sim)</span></span>
+            <button class="btn sm" id="coalBtn" aria-pressed="true">Toggle</button>
+          </div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- CENTER STAGE: 2D UNDERGROUND HEADING + LIVE CH4 OSCILLOSCOPE -->
+    <main class="center-col">
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">Live 2D Underground Heading Cutaway</span>
+          <span class="card-meta" id="scBadge">SHIFT · 60 FPS KINEMATIC VIEW</span>
+        </div>
+        <div class="ticker">
+          <div class="ticker-l">
+            <span class="t-badge ok" id="tickerPill">SHIFT</span>
+            <span class="t-msg" id="tickerMsg" aria-live="polite">Normal production shift — ventilation healthy, both breakers permitted.</span>
+          </div>
+          <div class="prog"><div class="prog-fill" id="progFill"></div></div>
+        </div>
+        <div class="defeat-bar" id="defeatBar">
+          <span id="defeatText">KNOWN LIMITATION — PHYSICAL BYPASS NOT PREVENTED BY SOFTWARE</span>
+          <span>DOCUMENTED DEFEAT</span>
+        </div>
+        <div class="svg-stage">
+          <svg id="proc" viewBox="0 0 1120 364" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <marker id="arrCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                <path d="M0 1 L10 5 L0 9z" fill="#38bdf8"/>
+              </marker>
+              <pattern id="coalDark" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+                <rect width="14" height="14" fill="#161b24"/>
+                <line x1="0" y1="0" x2="0" y2="14" stroke="#2a3342" stroke-width="2.5"/>
+              </pattern>
+              <linearGradient id="gasPlume" x1="1" y1="0" x2="0" y2="0">
+                <stop offset="0%" stop-color="#ef4444" stop-opacity="0.72"/>
+                <stop offset="55%" stop-color="#f59e0b" stop-opacity="0.28"/>
+                <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+              </linearGradient>
+              <clipPath id="ductClip"><rect x="30" y="38" width="765" height="28" rx="3"/></clipPath>
+              <clipPath id="beltClip"><rect x="466" y="294" width="218" height="22"/></clipPath>
+            </defs>
+
+            <!-- Subtle Engineering Grid -->
+            <g stroke="rgba(148,163,184,0.05)" stroke-width="1">
+              <line x1="20" y1="100" x2="1020" y2="100"/><line x1="20" y1="180" x2="1020" y2="180"/><line x1="20" y1="260" x2="1020" y2="260"/>
+              <line x1="220" y1="30" x2="220" y2="332"/><line x1="460" y1="30" x2="460" y2="332"/><line x1="700" y1="30" x2="700" y2="332"/>
+            </g>
+
+            <!-- Roof & Floor Strata with Roof Bolts -->
+            <rect x="20" y="10" width="1080" height="20" fill="#18202c" stroke="#2c374b" stroke-width="1"/>
+            <g stroke="#475569" stroke-width="1.5">
+              <line x1="180" y1="10" x2="180" y2="33"/><line x1="360" y1="10" x2="360" y2="33"/>
+              <line x1="540" y1="10" x2="540" y2="33"/><line x1="720" y1="10" x2="720" y2="33"/>
+              <line x1="900" y1="10" x2="900" y2="33"/>
+            </g>
+            <rect x="20" y="330" width="1080" height="20" fill="#18202c" stroke="#2c374b" stroke-width="1"/>
+            <text x="32" y="24" font-size="9.5" fill="#7c8ba1" font-family="monospace">OVERBURDEN / ROOF BOLTS · SIMULATED COAL HEADING (NOT CERTIFIED)</text>
+
+            <!-- Dynamic Methane Plume & Bubbles -->
+            <rect id="gasHaze" x="560" y="30" width="456" height="300" fill="url(#gasPlume)" opacity="0"/>
+            <g id="gasBubbles" opacity="0"></g>
+
+            <!-- Coal Face Seam -->
+            <path d="M 1014 30 L 1100 30 L 1100 330 L 1014 330 L 1024 270 L 1010 212 L 1026 152 L 1008 94 Z" fill="url(#coalDark)" stroke="#475569" stroke-width="1.5"/>
+            <text x="1058" y="180" font-size="12" font-weight="800" fill="#94a3b8" text-anchor="middle" transform="rotate(-90 1058 180)" letter-spacing="2">COAL FACE</text>
+
+            <!-- Overhead Ventilation Duct -->
+            <rect x="30" y="38" width="765" height="28" rx="3" fill="#121c29" stroke="#2d4c6b" stroke-width="1.5"/>
+            <g clip-path="url(#ductClip)">
+              <line id="airStream1" x1="30" y1="47" x2="795" y2="47" stroke="#38bdf8" stroke-width="2" stroke-dasharray="16 20" opacity="0.85"/>
+              <line id="airStream2" x1="30" y1="57" x2="795" y2="57" stroke="#7dd3fc" stroke-width="1.4" stroke-dasharray="12 24" opacity="0.55"/>
+            </g>
+            <rect x="38" y="42" width="222" height="20" rx="2" fill="rgba(18,28,41,0.92)"/>
+            <text x="46" y="56" font-size="10" font-weight="700" fill="#7dd3fc" font-family="monospace">FORCING VENTILATION DUCT →</text>
+            <path id="airMouth" d="M 795 52 Q 828 52 840 82" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-dasharray="7 6"/>
+            <line id="returnStream" x1="435" y1="320" x2="36" y2="320" stroke="#64748b" stroke-width="1.5" stroke-dasharray="10 14"/>
+            <text x="38" y="315" font-size="9.5" fill="#7c8ba1" font-family="monospace">← RETURN AIRWAY</text>
+
+            <!-- Davy 1815 Brass Flame Safety Lamp + True CH4 Card -->
+            <g transform="translate(848, 38)">
+              <rect x="0" y="0" width="156" height="54" rx="5" fill="#131924" stroke="#334155" stroke-width="1.2"/>
+              <g transform="translate(22, 28)">
+                <rect x="-9" y="11" width="18" height="8" rx="2" fill="#b4832c"/>
+                <rect x="-8" y="-14" width="16" height="25" rx="3" fill="#0d1118" stroke="#f2c14e" stroke-width="1.3"/>
+                <path id="lampCap" d="M 0 -13 Q 6 -2 0 7 Q -6 -2 0 -13 Z" fill="#38bdf8" opacity="0"/>
+                <path id="lampFlame" d="M 0 -5 Q 4 2 0 9 Q -4 2 0 -5 Z" fill="#f59e0b"/>
+              </g>
+              <text x="42" y="19" font-size="9.5" fill="#8f9bad" font-family="monospace">TRUE FACE CH₄</text>
+              <text id="svgTrueGas" x="42" y="42" font-size="20" font-weight="800" fill="#38bdf8" font-family="monospace">0.80%</text>
+            </g>
+
+            <!-- POWER SUPPLY -> DUAL BREAKERS -> CONTINUOUS MINER -->
+            <g transform="translate(30, 186)">
+              <rect x="0" y="0" width="84" height="60" rx="5" fill="#151c28" stroke="#3b4961" stroke-width="1.5"/>
+              <text x="42" y="26" font-size="10.5" font-weight="800" text-anchor="middle" fill="#cbd5e1">SECTION</text>
+              <text x="42" y="42" font-size="10.5" font-weight="800" text-anchor="middle" fill="#f2c14e">POWER</text>
+            </g>
+            <line x1="114" y1="216" x2="164" y2="216" stroke="#2e3b50" stroke-width="4"/>
+            <line id="pwrFlowIn" x1="114" y1="216" x2="164" y2="216" stroke="#38bdf8" stroke-width="2.2" stroke-dasharray="6 8"/>
+
+            <!-- Breaker A -->
+            <g transform="translate(164, 182)">
+              <rect id="brkABox" x="0" y="0" width="108" height="68" rx="5" fill="#131924" stroke="#3b4961" stroke-width="1.5"/>
+              <text x="54" y="16" font-size="10" font-weight="800" text-anchor="middle" fill="#cbd5e1">BREAKER A</text>
+              <circle cx="24" cy="37" r="4" fill="#64748b"/><circle cx="84" cy="37" r="4" fill="#64748b"/>
+              <line id="brkABlade" x1="24" y1="37" x2="84" y2="37" stroke="#34d399" stroke-width="3.5" stroke-linecap="round"/>
+              <text id="brkAText" x="54" y="59" font-size="10" font-weight="800" text-anchor="middle" fill="#34d399" font-family="monospace">CLOSED</text>
+              <path id="bridgeA" d="M 14 37 C 14 82, 94 82, 94 37" fill="none" stroke="#ef4444" stroke-width="3.2" stroke-dasharray="7 5" visibility="hidden"/>
+              <text id="bridgeALbl" x="54" y="86" font-size="10" font-weight="800" text-anchor="middle" fill="#fca5a5" font-family="monospace" visibility="hidden">BRIDGED!</text>
+            </g>
+
+            <line x1="272" y1="216" x2="322" y2="216" stroke="#2e3b50" stroke-width="4"/>
+            <line id="pwrFlowMid" x1="272" y1="216" x2="322" y2="216" stroke="#34d399" stroke-width="2.2" stroke-dasharray="6 8"/>
+
+            <!-- Breaker B -->
+            <g transform="translate(322, 182)">
+              <rect id="brkBBox" x="0" y="0" width="108" height="68" rx="5" fill="#131924" stroke="#3b4961" stroke-width="1.5"/>
+              <text x="54" y="16" font-size="10" font-weight="800" text-anchor="middle" fill="#cbd5e1">BREAKER B</text>
+              <circle cx="24" cy="37" r="4" fill="#64748b"/><circle cx="84" cy="37" r="4" fill="#64748b"/>
+              <line id="brkBBlade" x1="24" y1="37" x2="84" y2="37" stroke="#34d399" stroke-width="3.5" stroke-linecap="round"/>
+              <text id="brkBText" x="54" y="59" font-size="10" font-weight="800" text-anchor="middle" fill="#34d399" font-family="monospace">CLOSED</text>
+              <path id="bridgeB" d="M 14 37 C 14 82, 94 82, 94 37" fill="none" stroke="#ef4444" stroke-width="3.2" stroke-dasharray="7 5" visibility="hidden"/>
+              <text id="bridgeBLbl" x="54" y="86" font-size="10" font-weight="800" text-anchor="middle" fill="#fca5a5" font-family="monospace" visibility="hidden">BRIDGED!</text>
+            </g>
+
+            <!-- Output Power Bus -> Continuous Miner -->
+            <line id="wireOut" x1="430" y1="216" x2="668" y2="216" stroke="#34d399" stroke-width="4"/>
+            <line id="pwrFlowOut" x1="430" y1="216" x2="668" y2="216" stroke="#bbf7d0" stroke-width="2.2" stroke-dasharray="8 10"/>
+            <text id="wireOutLbl" x="548" y="206" font-size="10.5" font-weight="800" text-anchor="middle" fill="#34d399" font-family="monospace">CUTTER POWER: ON</text>
+
+            <!-- Coal Haulage Belt -->
+            <g>
+              <rect x="466" y="306" width="218" height="10" rx="5" fill="#1e2736" stroke="#475569" stroke-width="1.3"/>
+              <g id="coalChunks" clip-path="url(#beltClip)"></g>
+              <text x="575" y="292" font-size="9.5" fill="#7c8ba1" text-anchor="middle" font-family="monospace">COAL HAULAGE BELT</text>
+            </g>
+
+            <!-- DAVY QNX INTERLOCK MODULE -->
+            <g transform="translate(460, 82)">
+              <rect id="davyBox" x="0" y="0" width="188" height="90" rx="6" fill="#131b29" stroke="#f2c14e" stroke-width="1.8"/>
+              <text x="94" y="18" font-size="11" font-weight="800" text-anchor="middle" fill="#f1efe9">DAVY INTERLOCK</text>
+              <text x="94" y="32" font-size="9.5" text-anchor="middle" fill="#8f9bad" font-family="monospace">QNX 8.0 · secpol isolated</text>
+              <rect id="davyPill" x="14" y="42" width="160" height="24" rx="4" fill="rgba(52,211,153,0.16)" stroke="#34d399" stroke-width="1"/>
+              <text id="svgDavyState" x="94" y="58" font-size="12" font-weight="800" text-anchor="middle" fill="#34d399" font-family="monospace">RUN</text>
+              <text id="svgDavyPermit" x="94" y="81" font-size="9.5" text-anchor="middle" fill="#94a3b8" font-family="monospace">PERMITS: A=1 B=1</text>
+              <g id="jamBadge" transform="translate(18, -14)" visibility="hidden">
+                <rect x="0" y="0" width="152" height="18" rx="3" fill="#f59e0b"/>
+                <text x="76" y="12.5" font-size="9.5" font-weight="800" text-anchor="middle" fill="#111827" font-family="monospace">START SWITCH WEDGED!</text>
+              </g>
+            </g>
+            <path id="ctrlLineA" d="M 460 128 L 218 128 L 218 182" fill="none" stroke="#34d399" stroke-width="1.6" stroke-dasharray="5 5"/>
+            <path id="ctrlLineB" d="M 460 144 L 376 144 L 376 182" fill="none" stroke="#34d399" stroke-width="1.6" stroke-dasharray="5 5"/>
+
+            <!-- CONTINUOUS MINER -->
+            <g transform="translate(668, 192)">
+              <rect x="0" y="24" width="216" height="64" rx="5" fill="#1b2434" stroke="#4b5d7a" stroke-width="1.8"/>
+              <rect x="14" y="88" width="188" height="24" rx="11" fill="#111722" stroke="#4b5d7a" stroke-width="1.8"/>
+              <circle cx="34" cy="100" r="6" fill="#475569"/><circle cx="78" cy="100" r="6" fill="#475569"/>
+              <circle cx="136" cy="100" r="6" fill="#475569"/><circle cx="180" cy="100" r="6" fill="#475569"/>
+              <text x="108" y="52" font-size="12" font-weight="800" text-anchor="middle" fill="#e2e8f0">CONTINUOUS MINER</text>
+              <text id="svgMotorState" x="108" y="70" font-size="11" font-weight="800" text-anchor="middle" fill="#34d399" font-family="monospace">MOTOR: CUTTING</text>
+              <!-- Boom + Rotating Cutter Drum -->
+              <polygon points="216,38 310,16 310,42 216,62" fill="#233044" stroke="#4b5d7a" stroke-width="1.6"/>
+              <g id="cutterDrum" transform="translate(318, 28)">
+                <circle cx="0" cy="0" r="24" fill="#192333" stroke="#f2c14e" stroke-width="2"/>
+                <line x1="-24" y1="0" x2="24" y2="0" stroke="#94a3b8" stroke-width="2.2"/>
+                <line x1="0" y1="-24" x2="0" y2="24" stroke="#94a3b8" stroke-width="2.2"/>
+                <line x1="-17" y1="-17" x2="17" y2="17" stroke="#64748b" stroke-width="1.6"/>
+                <line x1="-17" y1="17" x2="17" y2="-17" stroke="#64748b" stroke-width="1.6"/>
+                <circle cx="0" cy="0" r="6" fill="#f2c14e"/>
+              </g>
+              <g id="coalSparks"></g>
+              <g id="sparkFlare" transform="translate(334, 28)" visibility="hidden">
+                <polygon id="flarePoly" points="0,-34 9,-11 32,-17 15,2 29,23 6,13 -4,35 -11,13 -33,15 -14,-2 -25,-23 -4,-13" fill="#f97316" stroke="#ef4444" stroke-width="2" opacity="0.92"/>
+                <rect x="-142" y="-52" width="128" height="18" rx="3" fill="rgba(127,29,29,0.92)" stroke="#ef4444" stroke-width="1"/>
+                <text x="-78" y="-39" font-size="10.5" font-weight="800" text-anchor="middle" fill="#fecaca" font-family="monospace">IGNITION HAZARD!</text>
+              </g>
+            </g>
+
+            <!-- SENSOR 1 (Primary) -->
+            <g transform="translate(824, 122)">
+              <rect id="s1Box" x="0" y="0" width="130" height="48" rx="5" fill="#131924" stroke="#38bdf8" stroke-width="1.6"/>
+              <text x="9" y="16" font-size="9.5" font-weight="700" fill="#38bdf8" font-family="monospace">S1 · PRIMARY</text>
+              <text id="svgS1" x="9" y="38" font-size="17" font-weight="800" fill="#f1efe9" font-family="monospace">0.80%</text>
+              <path id="s1BagVis" d="M -5 -4 Q 65 -11 135 -4 L 138 52 Q 65 59 -8 52 Z" fill="rgba(245,158,11,0.20)" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 3" visibility="hidden"/>
+              <g id="s1AirVis" visibility="hidden">
+                <line id="airJet1" x1="160" y1="15" x2="130" y2="18" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="5 4"/>
+                <line id="airJet2" x1="164" y1="26" x2="130" y2="26" stroke="#bae6fd" stroke-width="2.5" stroke-dasharray="6 4"/>
+                <line id="airJet3" x1="160" y1="37" x2="130" y2="34" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="5 4"/>
+              </g>
+              <rect id="s1TagBg" x="74" y="22" width="48" height="17" rx="3" fill="#f59e0b" visibility="hidden"/>
+              <text id="s1Tag" x="98" y="34" font-size="9.5" font-weight="800" text-anchor="middle" fill="#111827" font-family="monospace" visibility="hidden">BAG</text>
+            </g>
+
+            <!-- SENSOR 2 (Backup) -->
+            <g transform="translate(682, 122)">
+              <rect id="s2Box" x="0" y="0" width="130" height="48" rx="5" fill="#131924" stroke="#f2c14e" stroke-width="1.6"/>
+              <text x="9" y="16" font-size="9.5" font-weight="700" fill="#f2c14e" font-family="monospace">S2 · BACKUP</text>
+              <text id="svgS2" x="9" y="38" font-size="17" font-weight="800" fill="#f1efe9" font-family="monospace">0.80%</text>
+              <path id="s2BagVis" d="M -5 -4 Q 65 -11 135 -4 L 138 52 Q 65 59 -8 52 Z" fill="rgba(245,158,11,0.20)" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 3" visibility="hidden"/>
+              <rect id="s2TagBg" x="74" y="22" width="48" height="17" rx="3" fill="#f59e0b" visibility="hidden"/>
+              <text id="s2Tag" x="98" y="34" font-size="9.5" font-weight="800" text-anchor="middle" fill="#111827" font-family="monospace" visibility="hidden">BAG</text>
+            </g>
+
+            <!-- Calibration Gas Cloud -->
+            <g id="calGasVis" visibility="hidden">
+              <ellipse cx="818" cy="146" rx="146" ry="31" fill="rgba(52,211,153,0.14)" stroke="#34d399" stroke-width="1.5" stroke-dasharray="4 4"/>
+              <text x="818" y="185" font-size="10" font-weight="800" text-anchor="middle" fill="#34d399" font-family="monospace">2.2% REF-GAS CALIBRATION IN PROGRESS</text>
+            </g>
+
+            <!-- Sensor Telemetry Lines -->
+            <line x1="682" y1="144" x2="648" y2="144" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrCyan)"/>
+            <path d="M 889 122 L 889 104 L 648 104" fill="none" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrCyan)"/>
+            <text id="svgDiff" x="772" y="98" font-size="10.5" font-weight="700" fill="#94a3b8" text-anchor="middle" font-family="monospace">Δ |S1 − S2| = 0.00%</text>
+          </svg>
+        </div>
+      </section>
+
+      <!-- METHANE OSCILLOSCOPE STRIP CHART -->
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">CH₄ Telemetry &amp; Event Oscilloscope</span>
+          <span class="card-meta">cyan: S1 · brass: S2 · dashed: true CH₄ · peak <b id="peakVal" style="color:var(--ink)">0.80%</b></span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart"></canvas>
+          <div class="chart-tip" id="chartTip"></div>
+        </div>
+        <div class="chart-foot">
+          <div><div class="cf-k">S1 / S2 / True CH₄</div><div class="cf-v" id="statGas">0.80% / 0.80% / 0.80%</div></div>
+          <div><div class="cf-k">Cutting in ≥2.0% Gas</div><div class="cf-v" id="statInGas">0.0 s (safe)</div></div>
+          <div><div class="cf-k">QNX Trip Benchmark (QEMU)</div><div class="cf-v" style="color:var(--green)">203 ms med · 207 ms max</div></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- RIGHT INSPECTOR: ALARMS + 3-LAYER DEFENSE + I/O -->
+    <aside class="col">
+      <section class="card" style="flex:1.15">
+        <div class="card-head">
+          <span class="card-title">Alarms &amp; Events (<span id="alarmCnt">0</span>)</span>
+          <button class="btn sm" id="ackAllBtn">Ack All</button>
+        </div>
+        <div class="alarm-list" id="alarmList">
+          <div class="alarm-empty">No active alarms — shift nominal.</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <span class="card-title">3-Layer Defense &amp; Gates</span>
+          <span class="card-meta">live</span>
+        </div>
+        <div class="layers-box">
+          <div class="layer-row" id="layA"><span>Layer A · 2.0% Gas Trip</span><span class="l-pill" id="layAPill">ARMED</span></div>
+          <div class="layer-row" id="layB"><span>Layer B · Tamper / Permits</span><span class="l-pill" id="layBPill">ARMED</span></div>
+          <div class="layer-row" id="layC"><span>Layer C · Sensor Physics</span><span class="l-pill" id="layCPill">ARMED</span></div>
+          <div class="gates-grid">
+            <div class="gate"><span class="g-dot" id="cAlive"></span>QNX Alive</div>
+            <div class="gate"><span class="g-dot" id="cGas"></span>CH₄ &lt; 1.0%</div>
+            <div class="gate"><span class="g-dot" id="cTest"></span>Gas Tested</div>
+            <div class="gate"><span class="g-dot" id="cLock"></span>Unlocked</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" style="flex:1">
+        <div class="card-head">
+          <span class="card-title">Live I/O Registers</span>
+          <span class="card-meta">davy.js</span>
+        </div>
+        <div class="io-list">
+          <div class="io-r"><span class="io-a">AI0</span><span>Sensor 1 CH₄</span><span class="io-v" id="ioS1">0.80%</span></div>
+          <div class="io-r"><span class="io-a">AI1</span><span>Sensor 2 CH₄</span><span class="io-v" id="ioS2">0.80%</span></div>
+          <div class="io-r"><span class="io-a">AI2</span><span>True Face CH₄</span><span class="io-v" id="ioTrue">0.80%</span></div>
+          <div class="io-r"><span class="io-a">DI0</span><span>Start Jammed</span><span class="io-v" id="ioJam">0</span></div>
+          <div class="io-r"><span class="io-a">DI1</span><span>Motor Current</span><span class="io-v" id="ioCur">1</span></div>
+          <div class="io-r"><span class="io-a">DQ0</span><span>Permit Breaker A</span><span class="io-v" id="ioPA">1</span></div>
+          <div class="io-r"><span class="io-a">DQ1</span><span>Permit Breaker B</span><span class="io-v" id="ioPB">1</span></div>
+          <div class="io-r"><span class="io-a">DQ2</span><span>Cutter Power</span><span class="io-v" id="ioPwr">1</span></div>
+          <div class="io-r"><span class="io-a">LCK</span><span>Active Locks</span><span class="io-v" id="ioLocks">none</span></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <span>Keys: 1–8 Scenarios · Space Pause · S Start · R Reset · T Gas Test · Simulated mine · Not certified</span>
+    <span>github.com/Sahvendra7/davy · Apache-2.0</span>
+  </footer>
+</div>
+
+<script src="./davy.js"></script>
+<script type="module">
+import { SCENARIOS, STATE_TEXT, FAULT_TEXT, Runner } from "./scenarios.js";
+
+const SHIFT_SC = {
+  id: "shift", title: "Normal shift", short: "Normal shift", live: true, len: 0,
+  pitch: "Normal production shift — ventilation nominal, both breakers permitted.", steps: []
+};
+
+const runner = new Runner(Mine);
+const HIST_LEN = 250;
+let history = [], chartMarks = [], alarms = [];
+let speed = 1, paused = false, coalOff = false, peakGas = 0;
+let prevState = "", prevNormDanger = false, lastEventCount = 0, hoverIdx = -1;
+
+// 60 fps kinematic state
+let animPhase = 0, drumAngle = 0, lastRaf = performance.now(), simAccum = 0;
+const coalChunks = Array.from({ length: 7 }, (_, i) => ({ x: 476 + i * 31, y: 300 + (i % 2) * 2, w: 12 + (i % 3) * 3, h: 6 }));
+const sparks = Array.from({ length: 6 }, (_, i) => ({ phase: i / 6, dy: (i - 2.5) * 7 }));
+const gasDots = Array.from({ length: 12 }, (_, i) => ({ x: 620 + (i * 33) % 380, y: 65 + (i * 49) % 235, r: 10 + (i % 4) * 5, spd: 13 + (i % 3) * 7 }));
+
+const $ = (id) => document.getElementById(id);
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+(function initParticles() {
+  const cg = $("coalChunks");
+  coalChunks.forEach(c => {
+    const r = document.createElementNS(SVG_NS, "rect");
+    r.setAttribute("x", c.x); r.setAttribute("y", c.y);
+    r.setAttribute("width", c.w); r.setAttribute("height", c.h); r.setAttribute("rx", "2");
+    r.setAttribute("fill", "#64748b");
+    cg.appendChild(r); c.el = r;
+  });
+  const sg = $("coalSparks");
+  sparks.forEach(s => {
+    const c = document.createElementNS(SVG_NS, "circle");
+    c.setAttribute("r", "2.4"); c.setAttribute("fill", "#f2c14e");
+    sg.appendChild(c); s.el = c;
+  });
+  const gg = $("gasBubbles");
+  gasDots.forEach(g => {
+    const c = document.createElementNS(SVG_NS, "circle");
+    c.setAttribute("r", g.r); c.setAttribute("fill", "rgba(239,68,68,0.18)");
+    gg.appendChild(c); g.el = c;
+  });
+})();
+
+function fmtPct(g) { return (g / 100).toFixed(2) + "%"; }
+function fmtTime(sec) {
+  const m = Math.floor(sec / 60), s = (sec % 60).toFixed(1).padStart(4, "0");
+  return `${String(m).padStart(2, "0")}:${s}`;
+}
+
+function setTicker(kind, label, msg) {
+  const p = $("tickerPill");
+  p.className = "t-badge " + (kind || "");
+  p.textContent = label;
+  $("tickerMsg").textContent = msg;
+}
+
+function addChartMark(label, color) {
+  chartMarks.push({ t: runner.t, label, color });
+  if (chartMarks.length > 16) chartMarks.shift();
+}
+
+function pushAlarm(pri, tag, msg) {
+  const existing = alarms.find(a => a.tag === tag && a.active);
+  if (existing && existing.msg === msg) return;
+  alarms.unshift({ id: Date.now() + Math.random(), t: fmtTime(runner.t), pri, tag, msg, active: true, ack: false });
+  if (alarms.length > 24) alarms.pop();
+  renderAlarms();
+}
+
+function clearAlarmTag(tag) {
+  let changed = false;
+  for (const a of alarms) if (a.tag === tag && a.active) { a.active = false; changed = true; }
+  if (changed) renderAlarms();
+}
+
+function renderAlarms() {
+  const unack = alarms.filter(a => a.active || !a.ack).length;
+  $("alarmCnt").textContent = unack;
+  const list = $("alarmList");
+  if (!alarms.length) {
+    list.innerHTML = `<div class="alarm-empty">No active alarms — shift nominal.</div>`;
+    return;
+  }
+  list.innerHTML = alarms.slice(0, 12).map(a => `
+    <div class="alarm-item p${a.pri} ${a.ack ? "ack" : ""}" data-aid="${a.id}">
+      <div class="alarm-top"><b>${a.tag}</b><span>${a.t} · ${a.active ? "ACTIVE" : "CLEARED"}</span></div>
+      <div>${a.msg}</div>
+    </div>`).join("");
+}
+
+$("alarmList").addEventListener("click", (e) => {
+  const row = e.target.closest(".alarm-item");
+  if (!row) return;
+  const a = alarms.find(x => String(x.id) === row.dataset.aid);
+  if (a) { a.ack = true; renderAlarms(); }
+});
+$("ackAllBtn").addEventListener("click", () => { alarms.forEach(a => a.ack = true); renderAlarms(); });
+
+let recoveryPending = false;
+function sync3dLink() {
+  const a = $("link3d");
+  if (!a) return;
+  const qs = new URLSearchParams();
+  if (runner.sc && runner.sc.id !== "shift") qs.set("card", runner.sc.id);
+  if (speed > 1) qs.set("speed", String(speed));
+  const s = qs.toString();
+  a.href = s ? `./index.html?${s}` : "./index.html";
+}
+function setPaused(p) {
+  paused = !!p;
+  $("pauseBtn").textContent = paused ? "Resume" : "Pause";
+  $("pauseBtn").classList.toggle("brass", paused);
+  $("pauseBtn").setAttribute("aria-pressed", String(paused));
+}
+function setSpeed(s) {
+  speed = Math.max(1, Number(s) || 1);
+  $("speedBtn").textContent = `${speed}×`;
+  $("speedBtn").classList.toggle("brass", speed > 1);
+  sync3dLink();
+}
+
+function loadScenario(id, opts = {}) {
+  const sc = SCENARIOS.find(s => s.id === id && s.live !== false) || SHIFT_SC;
+  if (opts.coalOff !== undefined) coalOff = opts.coalOff;
+  setPaused(false);
+  recoveryPending = false;
+  runner.load(sc, { coalOff });
+  history = []; chartMarks = []; alarms = [];
+  peakGas = 0; prevState = ""; prevNormDanger = false;
+  lastEventCount = runner.events.length; hoverIdx = -1;
+
+  document.querySelectorAll("#scList button").forEach(b => {
+    const on = b.dataset.sc === sc.id;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+  $("scBadge").textContent = `${sc.id.toUpperCase()} · 60 FPS KINEMATIC VIEW`;
+  $("gasSlider").value = String(runner.mine.target);
+  $("gasSliderVal").textContent = fmtPct(runner.mine.target);
+  setTicker("ok", sc.id.toUpperCase(), sc.pitch);
+  sync3dLink();
+
+  const db = $("defeatBar");
+  if (sc.banner) { $("defeatText").textContent = sc.banner; db.classList.add("show"); }
+  else db.classList.remove("show");
+
+  renderAlarms();
+  syncUI();
+}
+
+function runOfficialRecovery() {
+  setPaused(false);
+  if (recoveryPending) return;
+  recoveryPending = true;
+  if (!runner.mine.alive) runner.schedule(0.1, "crew", "Restarts Davy's safety program", (m) => m.restart());
+  runner.schedule(0.4, "official", "Removes cheat & clears methane via ventilation", (m, r) => { m.cheat = ""; m.bridge = 0; r.jammed = false; m.target = 40; });
+  runner.schedule(4.5, "official", "Inspects heading & resets Davy's locks", (m) => { m.reset = 6; });
+  runner.schedule(6.5, "official", "Applies 2.2% reference-gas bottle to S1 & S2", (m) => { m.test = true; });
+  runner.schedule(14.5, "crew", "Presses Start once (fresh press)", (m) => { recoveryPending = false; m.press(); });
+  runner.sc.len = Math.max(runner.sc.len || 0, runner.t + 18);
+  setTicker("ok", "RECOVERY", "Official recovery scheduled: clear cheat → reset → 2.2% gas test → fresh Start.");
+}
+
+function tickOnce() {
+  runner.step();
+  const v = runner.view();
+  const s1 = v.sensors[0], s2 = v.sensors[1], g = v.gas;
+  peakGas = Math.max(peakGas, g, s1, s2);
+
+  history.push({ t: runner.t, s1, s2, g, motor: v.motor, danger: v.motor && g >= 200 });
+  if (history.length > HIST_LEN) history.shift();
+
+  while (lastEventCount < runner.events.length) {
+    const ev = runner.events[lastEventCount++];
+    if (ev.who === "crew") {
+      pushAlarm(2, "CHEAT", ev.text);
+      setTicker("crew", "CHEAT", ev.text);
+      addChartMark(ev.text.split(" ").slice(0, 2).join(" "), "#f59e0b");
+    } else if (ev.who === "official") {
+      pushAlarm(3, "OFFICIAL", ev.text);
+      setTicker("ok", "OFFICIAL", ev.text);
+      addChartMark("OFFICIAL", "#34d399");
+    } else if (ev.who === "mine") {
+      setTicker("", "MINE", ev.text);
+    }
+  }
+  if (v.state !== prevState) {
+    if (v.state === "TRIP_GAS" || v.state === "TRIP_HIGH") {
+      pushAlarm(1, "GAS-TRIP", `${v.state}: Methane ≥ 2.0% — breakers commanded OPEN`);
+      setTicker("stop", v.state, "Davy opened both breakers at 2.0% CH₄.");
+      addChartMark(v.state, "#ef4444");
+    } else if (v.state === "TRIP_FAULT") {
+      const ft = FAULT_TEXT[v.fault] || v.fault;
+      pushAlarm(2, "FAULT-LOCK", ft);
+      setTicker("stop", "FAULT LOCK", `Tamper/fault caught: ${ft}.`);
+      addChartMark("FAULT", "#f59e0b");
+    } else if (v.state === "TAMPER") {
+      pushAlarm(1, "TAMPER", "Illegal current with no permit (bridged breaker)");
+      setTicker("stop", "TAMPER LOCK", "Bridged breaker detected — locked until official inspection.");
+      addChartMark("TAMPER", "#ef4444");
+    } else if (v.state === "DEAD") {
+      pushAlarm(1, "SIGKILL", "Davy killed — permits expired automatically, power OFF");
+      setTicker("stop", "SIGKILL", "Davy killed mid-cut — permits expired automatically, power OFF.");
+      addChartMark("SIGKILL", "#ef4444");
+    } else if (v.state === "RUN") {
+      clearAlarmTag("GAS-TRIP"); clearAlarmTag("FAULT-LOCK"); clearAlarmTag("TAMPER"); clearAlarmTag("SIGKILL");
+      if (prevState) { $("defeatBar").classList.remove("show"); setTicker("ok", "RUN", "Breakers proved & air clear — cutting resumed."); addChartMark("RUN", "#34d399"); }
+    }
+    prevState = v.state;
+  }
+
+  const normDanger = v.simple && g >= 200;
+  if (normDanger && !prevNormDanger) pushAlarm(1, "NORMAL-1S", "Normal 1-sensor monitor FOOLED — STILL CUTTING in ≥2.0% CH₄!");
+  else if (!normDanger && prevNormDanger) clearAlarmTag("NORMAL-1S");
+  prevNormDanger = normDanger;
+
+  syncUI();
+}
+
+function syncUI() {
+  const v = runner.view();
+  const s1 = v.sensors[0], s2 = v.sensors[1], g = v.gas;
+  const pA = (v.permit & 1) !== 0, pB = (v.permit & 2) !== 0;
+  const brA = (v.bridge & 1) !== 0, brB = (v.bridge & 2) !== 0;
+  const danger = v.motor && g >= 200;
+  const normCuts = v.simple || v.bridge === 3;
+  const normBad = normCuts && g >= 200;
+
+  // Topbar Head-to-Head Verdict Pills
+  $("vsNorm").className = "vs-pill " + (normBad ? "danger" : normCuts ? "" : "safe");
+  $("vsNormTxt").textContent = normBad ? (v.bridge === 3 ? "BYPASSED · CUTTING!" : "FOOLED · STILL CUTTING!") : normCuts ? "CUTTING (S1 ONLY)" : "POWER OFF";
+  $("vsDavy").className = "vs-pill " + (danger ? "danger" : !v.motor ? "safe" : g >= 100 ? "warn" : "safe");
+  $("vsDavyTxt").textContent = danger ? (v.locks.includes("TAMPER") ? "DEFEAT · TAMPER LOGGED" : "DEFEAT · COAL RULE OFF")
+    : !v.motor ? `SAFE · POWER OFF (${v.state})` : "SAFE · CUTTING";
+
+  // Progress & Sandbox controls
+  const len = runner.sc.len || 0;
+  $("progFill").style.width = len ? `${Math.min(100, (runner.t / len) * 100)}%` : "0%";
+  $("gasSlider").value = String(Math.round(runner.mine.target));
+  $("gasSliderVal").textContent = fmtPct(runner.mine.target);
+  $("coalLbl").textContent = v.coal ? "ON (sim)" : "OFF";
+  $("coalBtn").setAttribute("aria-pressed", String(v.coal));
+
+  // True Face Gas & Davy Flame Safety Lamp
+  $("svgTrueGas").textContent = fmtPct(g);
+  $("svgTrueGas").setAttribute("fill", g >= 200 ? "#ef4444" : g >= 100 ? "#f2c14e" : "#38bdf8");
+  const hazeOp = Math.min(0.50, Math.max(0, (g - 75) / 580));
+  $("gasHaze").setAttribute("opacity", hazeOp.toFixed(3));
+  $("gasBubbles").setAttribute("opacity", Math.min(0.95, hazeOp * 2.1).toFixed(3));
+  $("lampCap").setAttribute("opacity", Math.min(0.95, Math.max(0, (g - 80) / 170)).toFixed(2));
+  const flameSy = Math.min(1.55, 1 + Math.max(0, g - 60) / 280).toFixed(2);
+  $("lampFlame").setAttribute("transform", `translate(0, 9) scale(1, ${flameSy}) translate(0, -9)`);
+
+  // Sensors & Physical Tamper Visuals
+  $("svgS1").textContent = fmtPct(s1); $("svgS2").textContent = fmtPct(s2);
+  const diff = Math.abs(s1 - s2);
+  $("svgDiff").textContent = `Δ |S1 − S2| = ${fmtPct(diff)}`;
+  $("svgDiff").setAttribute("fill", diff > 50 ? "#f59e0b" : "#94a3b8");
+
+  const s1Bag = v.cheat === "bag" || v.cheat === "bags", s1Air = v.cheat === "air", s2Bag = v.cheat === "bags";
+  $("s1BagVis").setAttribute("visibility", s1Bag ? "visible" : "hidden");
+  $("s1AirVis").setAttribute("visibility", s1Air ? "visible" : "hidden");
+  $("s1TagBg").setAttribute("visibility", (s1Bag || s1Air) ? "visible" : "hidden");
+  $("s1Tag").setAttribute("visibility", (s1Bag || s1Air) ? "visible" : "hidden");
+  $("s1Tag").textContent = s1Air ? "AIR" : "BAG";
+  $("s1Box").setAttribute("stroke", (s1Bag || s1Air) ? "#f59e0b" : "#38bdf8");
+
+  $("s2BagVis").setAttribute("visibility", s2Bag ? "visible" : "hidden");
+  $("s2TagBg").setAttribute("visibility", s2Bag ? "visible" : "hidden");
+  $("s2Tag").setAttribute("visibility", s2Bag ? "visible" : "hidden");
+  $("s2Box").setAttribute("stroke", s2Bag ? "#f59e0b" : "#f2c14e");
+
+  $("calGasVis").setAttribute("visibility", v.state === "TEST" ? "visible" : "hidden");
+  $("jamBadge").setAttribute("visibility", v.jammed ? "visible" : "hidden");
+
+  // Breakers & Power Bus
+  $("brkABlade").setAttribute("y2", pA ? "37" : "19");
+  $("brkABlade").setAttribute("stroke", pA ? "#34d399" : "#64748b");
+  $("brkAText").textContent = pA ? "CLOSED" : "OPEN";
+  $("brkAText").setAttribute("fill", pA ? "#34d399" : "#8f9bad");
+  $("bridgeA").setAttribute("visibility", brA ? "visible" : "hidden");
+  $("bridgeALbl").setAttribute("visibility", brA ? "visible" : "hidden");
+
+  $("brkBBlade").setAttribute("y2", pB ? "37" : "19");
+  $("brkBBlade").setAttribute("stroke", pB ? "#34d399" : "#64748b");
+  $("brkBText").textContent = pB ? "CLOSED" : "OPEN";
+  $("brkBText").setAttribute("fill", pB ? "#34d399" : "#8f9bad");
+  $("bridgeB").setAttribute("visibility", brB ? "visible" : "hidden");
+  $("bridgeBLbl").setAttribute("visibility", brB ? "visible" : "hidden");
+
+  $("pwrFlowMid").setAttribute("visibility", (pA || brA) ? "visible" : "hidden");
+  $("pwrFlowMid").setAttribute("stroke", brA ? "#f87171" : "#34d399");
+  $("pwrFlowOut").setAttribute("visibility", v.motor ? "visible" : "hidden");
+  $("pwrFlowOut").setAttribute("stroke", danger ? "#fca5a5" : "#bbf7d0");
+  $("wireOut").setAttribute("stroke", danger ? "#ef4444" : v.motor ? "#34d399" : "#334155");
+  $("wireOutLbl").textContent = danger ? "ILLEGAL POWER IN GAS!" : v.motor ? "CUTTER POWER: ON" : "CUTTER POWER: OFF";
+  $("wireOutLbl").setAttribute("fill", danger ? "#fca5a5" : v.motor ? "#34d399" : "#8f9bad");
+  $("svgMotorState").textContent = v.motor ? "MOTOR: CUTTING" : "MOTOR: STOPPED";
+  $("svgMotorState").setAttribute("fill", danger ? "#fca5a5" : v.motor ? "#34d399" : "#8f9bad");
+  $("sparkFlare").setAttribute("visibility", danger ? "visible" : "hidden");
+
+  // Davy Controller Box
+  const isTrip = /TRIP_GAS|TRIP_HIGH|TAMPER|DEAD/.test(v.state);
+  const isFault = v.state === "TRIP_FAULT";
+  $("svgDavyState").textContent = v.state;
+  $("svgDavyPermit").textContent = v.alive ? `PERMITS: A=${pA?1:0} B=${pB?1:0}` : "PROCESS DEAD (NO HEARTBEAT)";
+  $("davyBox").setAttribute("stroke", !v.alive ? "#ef4444" : "#f2c14e");
+  $("davyBox").setAttribute("stroke-dasharray", !v.alive ? "5 4" : "none");
+  $("davyPill").setAttribute("fill", isTrip ? "rgba(239,68,68,0.20)" : isFault ? "rgba(245,158,11,0.20)" : v.state === "RUN" ? "rgba(52,211,153,0.16)" : "rgba(148,163,184,0.12)");
+  $("davyPill").setAttribute("stroke", isTrip ? "#ef4444" : isFault ? "#f59e0b" : v.state === "RUN" ? "#34d399" : "#64748b");
+  $("svgDavyState").setAttribute("fill", isTrip ? "#fca5a5" : isFault ? "#f2c14e" : v.state === "RUN" ? "#34d399" : "#cbd5e1");
+  $("ctrlLineA").setAttribute("stroke", pA ? "#34d399" : "#475569");
+  $("ctrlLineB").setAttribute("stroke", pB ? "#34d399" : "#475569");
+
+  // Left Status Hero
+  $("fpTime").textContent = `t = ${runner.t.toFixed(1)} s`;
+  $("fpState").textContent = v.state;
+  $("fpSub").textContent = v.state === "TRIP_FAULT" ? (FAULT_TEXT[v.fault] || v.fault) : (STATE_TEXT[v.state] || v.state);
+  $("stateBanner").className = "state-banner " + (isTrip ? "trip" : isFault ? "fault" : v.state === "RUN" ? "run" : "");
+  $("hbDot").className = "hb-dot" + (v.alive ? "" : " dead");
+  $("hbLbl").textContent = v.alive ? "100 ms" : "DEAD";
+
+  // 3-Layer Defense & Gates
+  const tripA = v.state === "TRIP_GAS" || v.state === "TRIP_HIGH";
+  const tripC = v.state === "TRIP_FAULT" && (v.fault === "blind" || v.fault === "differ" || v.fault === "fell" || v.fault === "stuck" || v.fault === "silent");
+  const tripB = v.state === "TAMPER" || v.state === "DEAD" || (v.state === "TRIP_FAULT" && !tripC);
+  $("layA").className = "layer-row" + (tripA ? " tripped" : g >= 100 ? " warn" : "");
+  $("layAPill").textContent = tripA ? "TRIPPED" : g >= 100 ? "WARN" : "ARMED";
+  $("layB").className = "layer-row" + (tripB ? " tripped" : (v.state === "TEST" || v.state === "CHECK" || v.state === "CHECK2") ? " warn" : "");
+  $("layBPill").textContent = tripB ? "LOCKED" : /CHECK|TEST/.test(v.state) ? v.state : "ARMED";
+  $("layC").className = "layer-row" + (tripC ? " tripped" : diff > 50 ? " warn" : "");
+  $("layCPill").textContent = tripC ? "CAUGHT" : diff > 50 ? "DRIFT" : "ARMED";
+
+  const setGate = (id, ok) => { $(id).className = "g-dot" + (ok ? "" : " fail"); };
+  setGate("cAlive", v.alive); setGate("cGas", Math.max(s1, s2) < 100); setGate("cTest", v.tested); setGate("cLock", v.locks.length === 0);
+
+  // Bottom Stats & I/O
+  $("peakVal").textContent = fmtPct(peakGas);
+  $("statGas").textContent = `${fmtPct(s1)} / ${fmtPct(s2)} / ${fmtPct(g)}`;
+  $("statInGas").textContent = runner.inGas > 0 ? `${runner.inGas.toFixed(1)} s` : "0.0 s (safe)";
+  $("statInGas").className = "cf-v" + (runner.inGas > 0.5 ? " bad" : "");
+
+  $("ioS1").textContent = fmtPct(s1); $("ioS2").textContent = fmtPct(s2);
+  $("ioTrue").textContent = fmtPct(g); $("ioTrue").className = "io-v" + (g >= 200 ? " bad" : "");
+  $("ioJam").textContent = v.jammed ? "1 (JAM)" : "0"; $("ioJam").className = "io-v" + (v.jammed ? " bad" : "");
+  $("ioCur").textContent = v.motor ? "1" : "0";
+  $("ioPA").textContent = pA ? "1" : "0"; $("ioPB").textContent = pB ? "1" : "0";
+  $("ioPwr").textContent = v.motor ? "1" : "0"; $("ioPwr").className = "io-v" + (danger ? " bad" : v.motor ? " ok" : "");
+  $("ioLocks").textContent = v.locks.length ? v.locks.join(", ") : "none"; $("ioLocks").className = "io-v" + (v.locks.length ? " bad" : "");
+
+  drawChart();
+}
+
+function animateFrame(now) {
+  const dt = Math.min(0.08, (now - lastRaf) / 1000);
+  lastRaf = now;
+
+  if (!paused) {
+    animPhase += dt * (speed === 1 ? 1 : 1.45);
+    simAccum += dt * 1000 * speed;
+    while (simAccum >= 100) { simAccum -= 100; tickOnce(); }
+
+    const v = runner.view();
+    const airOff = -(animPhase * 42) % 36;
+    $("airStream1").setAttribute("stroke-dashoffset", airOff.toFixed(1));
+    $("airStream2").setAttribute("stroke-dashoffset", (airOff * 1.2).toFixed(1));
+    $("airMouth").setAttribute("stroke-dashoffset", (-(animPhase * 32) % 13).toFixed(1));
+    $("returnStream").setAttribute("stroke-dashoffset", (-(animPhase * 28) % 24).toFixed(1));
+
+    const pwrOff = -(animPhase * 55) % 18;
+    $("pwrFlowIn").setAttribute("stroke-dashoffset", pwrOff.toFixed(1));
+    $("pwrFlowMid").setAttribute("stroke-dashoffset", pwrOff.toFixed(1));
+    $("pwrFlowOut").setAttribute("stroke-dashoffset", pwrOff.toFixed(1));
+    $("bridgeA").setAttribute("stroke-dashoffset", pwrOff.toFixed(1));
+    $("bridgeB").setAttribute("stroke-dashoffset", pwrOff.toFixed(1));
+    if (v.alive) {
+      $("ctrlLineA").setAttribute("stroke-dashoffset", (-(animPhase * 20) % 10).toFixed(1));
+      $("ctrlLineB").setAttribute("stroke-dashoffset", (-(animPhase * 20) % 10).toFixed(1));
+      $("hbDot").style.opacity = (0.55 + 0.45 * Math.sin(animPhase * 8)).toFixed(2);
+    } else $("hbDot").style.opacity = "1";
+
+    if (v.cheat === "air") {
+      const jOff = -(animPhase * 90) % 10;
+      $("airJet1").setAttribute("stroke-dashoffset", jOff.toFixed(1));
+      $("airJet2").setAttribute("stroke-dashoffset", (jOff * 1.3).toFixed(1));
+      $("airJet3").setAttribute("stroke-dashoffset", jOff.toFixed(1));
+    }
+
+    if (v.motor) {
+      drumAngle = (drumAngle + dt * 265) % 360;
+      $("cutterDrum").setAttribute("transform", `translate(318, 28) rotate(${drumAngle.toFixed(1)})`);
+      coalChunks.forEach(c => {
+        c.x -= dt * 52;
+        if (c.x < 462) c.x = 682;
+        c.el.setAttribute("x", c.x.toFixed(1));
+      });
+      sparks.forEach(s => {
+        s.phase = (s.phase + dt * 1.9) % 1;
+        s.el.setAttribute("cx", (336 - s.phase * 46).toFixed(1));
+        s.el.setAttribute("cy", (28 + s.dy * s.phase + s.phase * s.phase * 22).toFixed(1));
+        s.el.setAttribute("opacity", (1 - s.phase).toFixed(2));
+      });
+    } else sparks.forEach(s => s.el.setAttribute("opacity", "0"));
+
+    if (v.gas > 80) {
+      gasDots.forEach(d => {
+        d.x -= dt * d.spd;
+        if (d.x < 575) d.x = 1002;
+        d.el.setAttribute("cx", d.x.toFixed(1));
+        d.el.setAttribute("cy", (d.y + Math.sin(animPhase * 2 + d.r) * 4).toFixed(1));
+      });
+    }
+    if (v.motor && v.gas >= 200) {
+      const sc = 0.90 + 0.16 * Math.sin(animPhase * 18);
+      $("flarePoly").setAttribute("transform", `scale(${sc.toFixed(2)})`);
+    }
+  }
+  requestAnimationFrame(animateFrame);
+}
+
+function drawChart() {
+  const cv = $("chart");
+  const dpr = window.devicePixelRatio || 1;
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return;
+  if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const padL = 42, padR = 64, padT = 16, padB = 20;
+  const cw = w - padL - padR, ch = h - padT - padB;
+  const maxG = 350;
+  const yOf = (g) => padT + ch - Math.min(maxG, Math.max(0, g)) / maxG * ch;
+
+  // Shaded Warning & Danger Zones
+  ctx.fillStyle = "rgba(239, 68, 68, 0.10)";
+  ctx.fillRect(padL, padT, cw, yOf(200) - padT);
+  ctx.fillStyle = "rgba(245, 158, 11, 0.06)";
+  ctx.fillRect(padL, yOf(200), cw, yOf(100) - yOf(200));
+
+  ctx.font = "10px ui-monospace, Menlo, monospace";
+  for (const pct of [0, 100, 200, 300]) {
+    const y = Math.round(yOf(pct)) + 0.5;
+    ctx.strokeStyle = pct === 200 ? "rgba(239,68,68,0.75)" : "rgba(148,163,184,0.14)";
+    ctx.lineWidth = pct === 200 ? 1.5 : 1;
+    ctx.setLineDash(pct === 200 ? [5, 4] : []);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + cw, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = pct === 200 ? "#fca5a5" : "#8f9bad";
+    ctx.textAlign = "right";
+    ctx.fillText((pct / 100).toFixed(1) + "%", padL - 6, y + 3);
+  }
+  ctx.strokeStyle = "#242d3d"; ctx.lineWidth = 1;
+  ctx.strokeRect(padL + 0.5, padT + 0.5, cw, ch);
+
+  if (history.length > 1) {
+    const xOf = (i) => padL + (i / (HIST_LEN - 1)) * cw;
+    const offset = HIST_LEN - history.length;
+    const tMin = history[0].t, tMax = history[history.length - 1].t;
+
+    for (let i = 0; i < history.length; i++) {
+      const pt = history[i];
+      if (!pt.motor) continue;
+      ctx.fillStyle = pt.danger ? "rgba(239,68,68,0.38)" : "rgba(52,211,153,0.16)";
+      ctx.fillRect(xOf(offset + i), padT + ch - 7, Math.max(2, cw / HIST_LEN + 1), 7);
+    }
+
+    let lastMarkX = -999;
+    for (const mk of chartMarks) {
+      if (mk.t < tMin || mk.t > tMax) continue;
+      const idx = history.findIndex(p => p.t >= mk.t);
+      if (idx < 0) continue;
+      const x = Math.round(xOf(offset + idx)) + 0.5;
+      ctx.strokeStyle = mk.color; ctx.lineWidth = 1; ctx.setLineDash([2, 2]);
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ch); ctx.stroke();
+      ctx.setLineDash([]);
+      if (x - lastMarkX >= 52) {
+        ctx.fillStyle = mk.color; ctx.textAlign = "center";
+        ctx.font = "bold 9px ui-monospace, Menlo, monospace";
+        ctx.fillText(mk.label, x, padT - 4);
+        lastMarkX = x;
+      }
+    }
+
+    const plot = (key, color, width, dash = []) => {
+      ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
+      ctx.beginPath();
+      for (let i = 0; i < history.length; i++) {
+        const x = xOf(offset + i), y = yOf(history[i][key]);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    };
+    plot("g", "rgba(148,163,184,0.7)", 1.5, [4, 3]);
+    plot("s2", "#f2c14e", 2.0);
+    plot("s1", "#38bdf8", 2.2);
+
+    if (hoverIdx >= 0 && hoverIdx < history.length) {
+      const pt = history[hoverIdx];
+      const hx = Math.round(xOf(offset + hoverIdx)) + 0.5;
+      ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, padT + ch); ctx.stroke();
+      ctx.setLineDash([]);
+      for (const [k, c] of [["s1", "#38bdf8"], ["s2", "#f2c14e"], ["g", "#ef4444"]]) {
+        ctx.fillStyle = c; ctx.beginPath(); ctx.arc(hx, yOf(pt[k]), 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    const last = history[history.length - 1];
+    const bx = padL + cw + 10, bw = padR - 14;
+    ctx.fillStyle = "#121721"; ctx.strokeStyle = "#242d3d";
+    ctx.fillRect(bx, padT, bw, ch); ctx.strokeRect(bx + 0.5, padT + 0.5, bw, ch);
+    const drawBar = (val, col, idx) => {
+      const y = yOf(val), barW = 10, x = bx + 6 + idx * 14;
+      ctx.fillStyle = col;
+      ctx.fillRect(x, y, barW, padT + ch - y);
+    };
+    drawBar(last.s1, "#38bdf8", 0);
+    drawBar(last.s2, "#f2c14e", 1);
+    drawBar(last.g, last.g >= 200 ? "#ef4444" : "#64748b", 2);
+    const yTrip = Math.round(yOf(200)) + 0.5;
+    ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(bx, yTrip); ctx.lineTo(bx + bw, yTrip); ctx.stroke();
+  }
+
+  ctx.font = "9.5px ui-monospace, Menlo, monospace";
+  ctx.fillStyle = "#8f9bad";
+  const tWin = history.length >= HIST_LEN ? "-25 s" : `t = ${(history[0]?.t ?? 0).toFixed(0)} s`;
+  const tNow = history.length ? `t = ${history[history.length - 1].t.toFixed(1)} s` : "now";
+  ctx.textAlign = "left"; ctx.fillText(tWin, padL, h - 5);
+  ctx.textAlign = "right"; ctx.fillText(tNow, padL + cw, h - 5);
+  ctx.textAlign = "center"; ctx.fillText("S1 S2 CH₄", padL + cw + 10 + (padR - 14) / 2, h - 5);
+}
+
+function updateChartHover(clientX) {
+  const cv = $("chart"), rect = cv.getBoundingClientRect();
+  const x = clientX - rect.left;
+  const padL = 42, padR = 64, cw = rect.width - padL - padR;
+  if (x < padL || x > padL + cw || !history.length) { hoverIdx = -1; $("chartTip").style.display = "none"; drawChart(); return; }
+  const idx = Math.round(((x - padL) / cw) * (HIST_LEN - 1)) - (HIST_LEN - history.length);
+  if (idx < 0 || idx >= history.length) { hoverIdx = -1; $("chartTip").style.display = "none"; drawChart(); return; }
+  hoverIdx = idx;
+  const pt = history[idx];
+  const tip = $("chartTip");
+  tip.innerHTML = `t = ${pt.t.toFixed(1)} s<br><span style="color:#38bdf8">S1: ${fmtPct(pt.s1)}</span> · <span style="color:#f2c14e">S2: ${fmtPct(pt.s2)}</span><br>True CH₄: <b>${fmtPct(pt.g)}</b> · Δ: ${fmtPct(Math.abs(pt.s1 - pt.s2))}`;
+  tip.style.display = "block";
+  tip.style.left = Math.min(rect.width - 185, Math.max(8, x + 12)) + "px";
+  tip.style.top = "14px";
+  drawChart();
+}
+$("chart").addEventListener("mousemove", (e) => updateChartHover(e.clientX));
+$("chart").addEventListener("touchmove", (e) => { if (e.touches[0]) updateChartHover(e.touches[0].clientX); }, { passive: true });
+$("chart").addEventListener("mouseleave", () => { hoverIdx = -1; $("chartTip").style.display = "none"; drawChart(); });
+$("chart").addEventListener("touchend", () => { hoverIdx = -1; $("chartTip").style.display = "none"; drawChart(); });
+
+// Controls
+$("scList").addEventListener("click", (e) => { const b = e.target.closest("button[data-sc]"); if (b) loadScenario(b.dataset.sc); });
+$("shiftBtn").addEventListener("click", () => loadScenario("shift"));
+$("recoverBtn").addEventListener("click", runOfficialRecovery);
+$("gasSlider").addEventListener("input", (e) => {
+  const val = Number(e.target.value);
+  runner.mine.target = val;
+  $("gasSliderVal").textContent = fmtPct(val);
+});
+$("startBtn").addEventListener("click", () => { runner.mine.press(); syncUI(); });
+$("resetBtn").addEventListener("click", () => {
+  runner.mine.cheat = ""; runner.mine.bridge = 0; runner.mine.target = 40;
+  runner.jammed = false; runner.mine.reset = 6; syncUI();
+});
+$("gasTestBtn").addEventListener("click", () => { runner.mine.test = true; syncUI(); });
+$("restartBtn").addEventListener("click", () => { if (!runner.mine.alive) { runner.mine.restart(); syncUI(); } });
+$("pauseBtn").addEventListener("click", () => setPaused(!paused));
+$("speedBtn").addEventListener("click", () => setSpeed(speed === 1 ? 2 : speed === 2 ? 4 : 1));
+$("coalBtn").addEventListener("click", () => {
+  coalOff = !coalOff;
+  if (runner.sc.id === "bags") loadScenario("bags", { coalOff });
+  else { runner.mine.davy.coal = !coalOff; syncUI(); }
+});
+
+const SC_KEYS = ["leak", "bag1", "air", "bridge1", "jam", "bags", "bridge2", "kill"];
+window.addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.tagName === "INPUT") return;
+  if (e.code === "Space") { e.preventDefault(); setPaused(!paused); }
+  else if (e.key >= "1" && e.key <= "8") loadScenario(SC_KEYS[Number(e.key) - 1]);
+  else if (e.key.toLowerCase() === "s") $("startBtn").click();
+  else if (e.key.toLowerCase() === "r") $("resetBtn").click();
+  else if (e.key.toLowerCase() === "t") $("gasTestBtn").click();
+});
+window.addEventListener("resize", drawChart);
+
+window.hmi = {
+  load: (id, opts) => loadScenario(id, opts),
+  recover: () => runOfficialRecovery(),
+  press: () => { runner.mine.press(); syncUI(); },
+  reset: () => { $("resetBtn").click(); },
+  test: () => { runner.mine.test = true; syncUI(); },
+  restart: () => { if (!runner.mine.alive) { runner.mine.restart(); syncUI(); } },
+  pause: (v) => setPaused(v ?? !paused),
+  setSpeed: (s) => setSpeed(s),
+  toggleCoal: (off) => { coalOff = off ?? !coalOff; runner.mine.davy.coal = !coalOff; syncUI(); },
+  ackAll: () => { alarms.forEach(a => a.ack = true); renderAlarms(); }
+};
+
+const q = new URLSearchParams(location.search);
+if (q.get("speed")) setSpeed(q.get("speed"));
+if (q.get("coal") === "off") coalOff = true;
+loadScenario(q.get("card") || "shift", { coalOff });
+requestAnimationFrame(animateFrame);
+</script>
+</body>
+</html>
