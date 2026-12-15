@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="960" viewBox="0 0 1600 960" font-family="'DIN Alternate','Bahnschrift','Arial Narrow',Arial,sans-serif">
+<title>Davy states and power-gate recovery (core/davy.c next(), core/gate.h, commit 84fe755)</title>
+<defs>
+ <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#a49c8e"/></marker>
+ <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#3fbf6a"/></marker>
+ <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#e5372b"/></marker>
+ <style>
+  text{fill:#ece6da} .t{font-size:30px;font-weight:700} .s{font-size:15px;fill:#cfc8bb} .n{font-size:20px;font-weight:700} .k{font-size:13px;fill:#a49c8e} .e{font-size:13px;fill:#cfc8bb}
+  .m{font-family:'SF Mono',Menlo,monospace;font-size:12px;fill:#a49c8e}
+  .st{fill:#1d1b18;stroke:#a49c8e;stroke-width:2} .lk{fill:#1d1b18;stroke:#e5372b;stroke-width:2.5} .ok{fill:#1d1b18;stroke:#3fbf6a;stroke-width:3}
+  .ar{stroke:#a49c8e;stroke-width:2;fill:none;marker-end:url(#a)} .up{stroke:#3fbf6a;stroke-width:2.5;fill:none;marker-end:url(#g)} .dn{stroke:#e5372b;stroke-width:2.5;fill:none;marker-end:url(#r)}
+ </style>
+</defs>
+<rect width="1600" height="960" fill="#141210"/>
+<text x="40" y="50" class="t">Getting the power back is harder than losing it</text>
+<text x="40" y="78" class="s">Top: Davy's states. Bottom: what the power gate does with each permit. Green is the only way up; red edges can happen from any running state.</text>
+
+<!-- states row 1 -->
+<g><rect x="60" y="150" width="200" height="80" rx="40" class="st"/><text x="160" y="196" class="n" text-anchor="middle">LOCKED</text></g>
+<g><rect x="370" y="150" width="200" height="80" rx="40" class="st"/><text x="470" y="186" class="n" text-anchor="middle">CHECK</text><text x="470" y="210" class="k" text-anchor="middle">breaker B only</text></g>
+<g><rect x="680" y="150" width="200" height="80" rx="40" class="st"/><text x="780" y="186" class="n" text-anchor="middle">CHECK</text><text x="780" y="210" class="k" text-anchor="middle">switch A only</text></g>
+<g><rect x="990" y="150" width="200" height="80" rx="40" class="ok"/><text x="1090" y="186" class="n" text-anchor="middle" fill="#3fbf6a">RUN</text><text x="1090" y="210" class="k" text-anchor="middle">A and B closed</text></g>
+<path d="M260,190 H366" class="up"/><text x="272" y="124" class="e">Start held, released 2 s,</text><text x="272" y="142" class="e">test in date, gas &lt; 1.00%</text>
+<path d="M570,190 H676" class="up"/><text x="584" y="124" class="e">no current 0.5 s:</text><text x="584" y="142" class="e">B can stop it</text>
+<path d="M880,190 H986" class="up"/><text x="894" y="124" class="e">no current 0.5 s:</text><text x="894" y="142" class="e">A can stop it</text>
+<!-- test -->
+<g><rect x="60" y="300" width="200" height="70" rx="35" class="st"/><text x="160" y="342" class="n" text-anchor="middle">TEST</text></g>
+<path d="M130,232 V296" class="ar"/><path d="M190,298 V234" class="ar"/>
+<text x="20" y="400" class="e">official's gas test: both sensors read</text><text x="20" y="418" class="e">1.98–2.42% on 2.20% test gas, then clear</text>
+
+<!-- trips row 2 -->
+<g><rect x="990" y="320" width="200" height="70" rx="35" class="lk"/><text x="1090" y="362" class="n" text-anchor="middle" fill="#e5372b">TRIP_GAS</text></g>
+<path d="M1090,232 V316" class="dn"/><text x="1102" y="282" class="e">gas ≥ 2.00%</text>
+<path d="M988,355 C700,355 420,330 262,215" class="ar"/><text x="560" y="300" class="e">crew may Start again once gas &lt; 1.00% (no reset needed)</text>
+
+<g><rect x="1260" y="150" width="280" height="250" rx="8" class="lk"/>
+ <text x="1280" y="184" class="n" fill="#e5372b">Locks</text>
+ <text x="1280" y="214" class="s">TAMPER</text><text x="1280" y="240" class="s">TRIP_HIGH</text><text x="1280" y="266" class="s">TRIP_FAULT + why</text>
+ <text x="1280" y="300" class="k">kept in a file: a reboot does</text><text x="1280" y="318" class="k">not clear them</text>
+ <text x="1280" y="352" class="e">official's reset → LOCKED,</text><text x="1280" y="370" class="e">then a full start check</text></g>
+<path d="M1192,190 H1256" class="dn"/>
+<path d="M1400,402 C1400,470 300,470 180,232" class="ar"/>
+
+<!-- gate -->
+<line x1="40" y1="520" x2="1560" y2="520" stroke="#3a352d"/>
+<text x="40" y="566" class="n">The power gate's 1-second lease (gate.h)</text>
+<g transform="translate(40,600)">
+ <rect width="360" height="150" rx="4" class="st"/><text x="20" y="34" class="n">1 · every permit is stamped</text>
+ <text x="20" y="64" class="s">The gate ignores permits that are</text><text x="20" y="86" class="s">replayed, out of order, from the</text><text x="20" y="108" class="s">future or more than 1 000 ms old.</text>
+</g>
+<g transform="translate(430,600)">
+ <rect width="360" height="150" rx="4" class="lk"/><text x="20" y="34" class="n" fill="#e5372b">2 · silence opens the breakers</text>
+ <text x="20" y="64" class="s">No new permit within 1 000 ms:</text><text x="20" y="86" class="s">the gate disarms and orders open,</text><text x="20" y="108" class="s">whatever the last permit said.</text>
+</g>
+<g transform="translate(820,600)">
+ <rect width="360" height="150" rx="4" class="st"/><text x="20" y="34" class="n">3 · "off" first, then step by step</text>
+ <text x="20" y="64" class="s">It re-arms only on an "off" permit,</text><text x="20" y="86" class="s">then follows B, then A, then both.</text><text x="20" y="108" class="s">A skipped step disarms it again.</text>
+</g>
+<g transform="translate(1210,600)">
+ <rect width="350" height="150" rx="4" class="ok"/><text x="20" y="34" class="n" fill="#3fbf6a">4 · so a frozen program</text>
+ <text x="20" y="64" class="s">cannot bring power back with a</text><text x="20" y="86" class="s">permit from before it stopped. The</text><text x="20" y="108" class="s">interlock locks (INTERRUPTED) too.</text>
+</g>
+<g class="ar"><path d="M400,675 h26"/><path d="M790,675 h26"/><path d="M1180,675 h26"/></g>
+<text x="40" y="810" class="s">Measured: gas over 2.00% to both breakers open took 187–203 ms median on QNX with the policy loaded (QEMU guest, 13 Dec 2026). See graph 3.</text>
+<text x="40" y="850" class="m">States: core/davy.h enum davy_state; transitions: next() in core/davy.c; lease: gate_hear / gate_obey in core/gate.h. Thresholds are design choices.</text>
+</svg>

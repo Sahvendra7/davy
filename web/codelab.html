@@ -7,23 +7,38 @@
 <style>
   :root {
     --bg: #0f1318;
-    --surface: #161c24;
-    --surface-2: #1d2530;
-    --border: #2a3442;
-    --text: #e8eef6;
-    --muted: #9aa8b8;
-    --accent: #f59e0b;
-    --accent-dim: rgba(245, 158, 11, 0.14);
+    --panel: #161c24;
+    --panel2: #1d2530;
+    --line: #2a3442;
+    --line-hi: #3a4759;
+    --bone: #e8eef6;
+    --text: #dce4ee;
+    --dim: #9aa8b8;
+    --amber: #f59e0b;
+    --amber-dim: rgba(245, 158, 11, 0.14);
     --green: #22c55e;
     --green-dim: rgba(34, 197, 94, 0.14);
     --red: #ef4444;
     --red-dim: rgba(239, 68, 68, 0.14);
-    --blue: #38bdf8;
-    --blue-dim: rgba(56, 189, 248, 0.13);
+    --qnx: #38bdf8;
+    --qnx-dim: rgba(56, 189, 248, 0.13);
     --code-bg: #0b0e13;
-    --radius: 10px;
+    --code-text: #dbeafe;
+    --inline-code-bg: rgba(148, 163, 184, 0.14);
+    --inline-code-fg: #e8eef6;
+    --diagram-bg: #ffffff;
+    --diagram-cap: #475569;
+    --diagram-filter: none;
+    --topbar-bg: rgba(15, 19, 24, 0.94);
+    --grid-tint: transparent;
+    --tok-cm: #7f8ea3;
+    --tok-kw: #f59e0b;
+    --tok-ty: #38bdf8;
     --sidebar-w: 290px;
     --topbar-h: 58px;
+    --head: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --body: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
   }
 
   * { box-sizing: border-box; }
@@ -31,61 +46,71 @@
     margin: 0;
     padding: 0;
     background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    line-height: 1.62;
+    color: var(--bone);
+    font-family: var(--body);
+    font-size: 15.5px;
+    line-height: 1.65;
     -webkit-font-smoothing: antialiased;
   }
 
-  a { color: var(--blue); text-decoration: none; }
-  a:hover { text-decoration: underline; }
+  a { color: var(--qnx); text-decoration: none; }
+  a:hover { color: var(--amber); text-decoration: underline; }
+  :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 
   /* Top bar */
   .topbar {
     position: fixed;
     top: 0; left: 0; right: 0;
     height: var(--topbar-h);
-    background: rgba(15, 19, 24, 0.94);
+    background: var(--topbar-bg);
     backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0 20px;
     z-index: 50;
-    gap: 14px;
+    gap: 12px;
   }
   .topbar-left {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 11px;
     min-width: 0;
   }
   .menu-btn {
     display: none;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    color: var(--text);
-    border-radius: 6px;
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    color: var(--bone);
+    border-radius: 5px;
     padding: 6px 10px;
     cursor: pointer;
-    font-size: 14px;
+    font: 600 13px var(--head);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .brand-mark {
+    font: 700 22px/1 var(--head);
+    color: var(--amber);
+    letter-spacing: 0.04em;
+    white-space: nowrap;
   }
   .brand-badge {
-    background: var(--accent-dim);
-    color: var(--accent);
-    border: 1px solid rgba(245, 158, 11, 0.35);
-    font-weight: 700;
-    font-size: 11px;
+    background: var(--qnx-dim);
+    color: var(--qnx);
+    border: 1px solid rgba(122, 176, 207, 0.4);
+    font: 700 11px/1 var(--head);
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    padding: 3px 8px;
-    border-radius: 999px;
+    padding: 4px 8px;
+    border-radius: 4px;
     white-space: nowrap;
   }
   .topbar-title {
-    font-weight: 600;
-    font-size: 15px;
+    font: 600 15px/1.2 var(--head);
+    letter-spacing: 0.02em;
+    color: var(--bone);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -93,36 +118,57 @@
   .topbar-right {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     flex-shrink: 0;
   }
+  .time-pill {
+    font: 600 11.5px/1 var(--mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--dim);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 6px 9px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+
   .pill-link {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text);
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    padding: 5px 10px;
-    border-radius: 6px;
+    font: 600 12.5px/1 var(--head);
+    letter-spacing: 0.03em;
+    color: var(--amber);
+    background: var(--amber-dim);
+    border: 1px solid rgba(223, 160, 66, 0.48);
+    padding: 6px 10px;
+    border-radius: 4px;
     transition: border-color 0.15s, background 0.15s;
     white-space: nowrap;
   }
   .pill-link:hover {
-    border-color: var(--accent);
+    background: rgba(223, 160, 66, 0.22);
+    border-color: var(--amber);
     text-decoration: none;
+  }
+  .pill-link.subtle {
+    color: var(--bone);
+    background: var(--panel2);
+    border-color: var(--line);
+  }
+  .pill-link.subtle:hover {
+    border-color: var(--qnx);
+    color: var(--qnx);
   }
   .progress-track {
     position: fixed;
     top: var(--topbar-h);
     left: 0; right: 0;
     height: 3px;
-    background: var(--surface-2);
+    background: var(--panel2);
     z-index: 49;
   }
   .progress-fill {
     height: 100%;
-    width: 12.5%;
-    background: linear-gradient(90deg, var(--accent), var(--green));
+    width: 11.1%;
+    background: linear-gradient(90deg, var(--amber), var(--green));
     transition: width 0.25s ease;
   }
 
@@ -137,24 +183,28 @@
   .sidebar {
     width: var(--sidebar-w);
     flex-shrink: 0;
-    background: var(--surface);
-    border-right: 1px solid var(--border);
-    padding: 20px 14px 28px;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    padding: 18px 14px 28px;
     position: sticky;
     top: calc(var(--topbar-h) + 3px);
     height: calc(100vh - var(--topbar-h) - 3px);
     overflow-y: auto;
+    display: flex;
+    flex-direction: column;
   }
   .sidebar-meta {
     font-size: 12px;
-    color: var(--muted);
-    padding: 0 8px 14px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 14px;
+    color: var(--dim);
+    padding: 0 6px 12px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 12px;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    font-variant-numeric: tabular-nums;
   }
+  .sidebar-meta strong { color: var(--bone); }
   .step-nav {
     list-style: none;
     margin: 0;
@@ -168,9 +218,10 @@
     text-align: left;
     background: transparent;
     border: 1px solid transparent;
-    border-radius: 8px;
-    color: var(--muted);
-    padding: 9px 10px;
+    border-left: 3px solid transparent;
+    border-radius: 5px;
+    color: var(--dim);
+    padding: 8px 10px;
     cursor: pointer;
     display: flex;
     align-items: flex-start;
@@ -180,65 +231,85 @@
     transition: background 0.15s, color 0.15s, border-color 0.15s;
   }
   .step-nav button:hover {
-    background: var(--surface-2);
-    color: var(--text);
+    background: var(--panel2);
+    color: var(--bone);
   }
   .step-nav button.active {
-    background: var(--accent-dim);
-    border-color: rgba(245, 158, 11, 0.4);
-    color: var(--text);
+    background: var(--amber-dim);
+    border-color: rgba(223, 160, 66, 0.32);
+    border-left-color: var(--amber);
+    color: var(--bone);
     font-weight: 600;
+  }
+  .step-nav button.done {
+    border-left-color: var(--green);
   }
   .step-nav button.done .step-num {
     background: var(--green);
-    color: #08130c;
+    color: #fff;
     border-color: var(--green);
   }
   .step-num {
     flex-shrink: 0;
     width: 22px;
     height: 22px;
-    border-radius: 50%;
-    border: 1px solid var(--border);
+    border-radius: 4px;
+    border: 1px solid var(--line-hi);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 11px;
-    font-weight: 700;
+    font: 700 11.5px/1 var(--mono);
     margin-top: 1px;
   }
   .step-nav button.active .step-num {
-    background: var(--accent);
-    color: #141005;
-    border-color: var(--accent);
+    background: var(--amber);
+    color: #161108;
+    border-color: var(--amber);
   }
   .step-dur {
     display: block;
-    font-size: 11px;
-    color: var(--muted);
-    font-weight: 400;
+    font: 400 11px/1.3 var(--mono);
+    color: var(--dim);
     margin-top: 2px;
   }
+  .sidebar-score {
+    margin-top: auto;
+    padding: 12px 10px 0;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--dim);
+  }
+  .score-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .score-row strong { color: var(--green); }
 
-  /* Main content */
+  /* Main content: ideal ~72ch reading measure for low eye fatigue */
   .main {
     flex: 1;
     min-width: 0;
-    padding: 32px 28px 80px;
+    padding: 36px 32px 88px;
     display: flex;
     justify-content: center;
+    background-image:
+      linear-gradient(var(--grid-tint) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-tint) 1px, transparent 1px);
+    background-size: 32px 32px;
   }
   .step-card {
     width: 100%;
-    max-width: 860px;
+    max-width: 780px;
     display: none;
   }
   .step-card.active {
     display: block;
-    animation: fadeIn 0.2s ease;
+    animation: fadeIn 0.18s ease;
   }
   @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(4px); }
+    from { opacity: 0; transform: translateY(3px); }
     to { opacity: 1; transform: translateY(0); }
   }
 
@@ -246,182 +317,452 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 12px;
-    font-weight: 600;
+    font: 700 12px/1 var(--head);
     text-transform: uppercase;
-    letter-spacing: 0.07em;
-    color: var(--accent);
-    margin-bottom: 6px;
+    letter-spacing: 0.09em;
+    color: var(--amber);
+    margin-bottom: 8px;
   }
   .step-card h1 {
-    margin: 0 0 14px;
-    font-size: 28px;
-    line-height: 1.25;
-    letter-spacing: -0.01em;
+    margin: 0 0 16px;
+    font: 700 32px/1.2 var(--head);
+    letter-spacing: 0.01em;
+    color: var(--bone);
   }
   .step-card h2 {
-    margin: 26px 0 10px;
-    font-size: 18px;
-    color: var(--text);
+    margin: 30px 0 12px;
+    font: 700 20px/1.25 var(--head);
+    letter-spacing: 0.02em;
+    color: var(--bone);
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
   }
   .step-card p {
-    margin: 0 0 14px;
-    color: #d6e0ec;
+    margin: 0 0 16px;
+    color: var(--text);
   }
   .step-card ul, .step-card ol {
-    margin: 0 0 16px;
+    margin: 0 0 18px;
     padding-left: 22px;
-    color: #d6e0ec;
+    color: var(--text);
   }
-  .step-card li { margin-bottom: 6px; }
+  .step-card li { margin-bottom: 7px; }
+
+  /* Codelab metadata chips */
+  .meta-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: 0 0 20px;
+  }
+  .meta-chip {
+    font: 600 11.5px/1 var(--mono);
+    padding: 5px 9px;
+    border-radius: 4px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    color: var(--dim);
+  }
+  .meta-chip strong { color: var(--bone); }
+  .meta-chip.qnx { border-color: rgba(122, 176, 207, 0.45); color: var(--qnx); }
 
   /* Callouts */
   .callout {
-    border-radius: var(--radius);
-    padding: 13px 16px;
-    margin: 16px 0;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    font-size: 14px;
+    border-radius: 6px;
+    padding: 14px 17px;
+    margin: 18px 0;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--line-hi);
+    background: var(--panel);
+    font-size: 14.5px;
+    line-height: 1.65;
   }
   .callout-warn {
-    border-color: rgba(245, 158, 11, 0.4);
-    background: var(--accent-dim);
+    border-color: rgba(223, 160, 66, 0.35);
+    border-left-color: var(--amber);
+    background: var(--amber-dim);
   }
   .callout-ok {
-    border-color: rgba(34, 197, 94, 0.4);
+    border-color: rgba(82, 183, 120, 0.35);
+    border-left-color: var(--green);
     background: var(--green-dim);
   }
   .callout-info {
-    border-color: rgba(56, 189, 248, 0.35);
-    background: var(--blue-dim);
+    border-color: rgba(122, 176, 207, 0.35);
+    border-left-color: var(--qnx);
+    background: var(--qnx-dim);
   }
-  .callout strong { color: var(--text); }
+  .callout strong { color: var(--bone); }
+
+  /* Track cards */
+  .track-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 12px;
+    margin: 18px 0;
+  }
+  .track-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--amber);
+    border-radius: 6px;
+    padding: 15px 16px;
+  }
+  .track-card.qnx-track { border-top-color: var(--qnx); }
+  .track-card h3 {
+    margin: 0 0 6px;
+    font: 700 16px/1.2 var(--head);
+    letter-spacing: 0.02em;
+    color: var(--amber);
+  }
+  .track-card.qnx-track h3 { color: var(--qnx); }
+  .track-card p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--text);
+  }
 
   /* Code blocks */
   .code-wrap {
     position: relative;
-    margin: 14px 0 18px;
+    margin: 16px 0 20px;
     background: var(--code-bg);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    border-radius: 6px;
     overflow: hidden;
+  }
+  .code-wrap.output {
+    border-left: 3px solid var(--green);
   }
   .code-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 7px 12px;
-    background: #12171f;
-    border-bottom: 1px solid var(--border);
-    font-size: 12px;
-    color: var(--muted);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    padding: 8px 13px;
+    background: rgba(255, 255, 255, 0.04);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font: 600 11.5px/1.2 var(--mono);
+    color: #a8a196;
+    gap: 8px;
+  }
+  .code-head .verify-tag {
+    color: #6bd492;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
   .copy-btn {
-    background: var(--surface-2);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 5px;
+    background: #2c2925;
+    color: #ece6da;
+    border: 1px solid #4c463d;
+    border-radius: 4px;
     padding: 3px 9px;
-    font-size: 11px;
-    font-weight: 600;
+    font: 600 11px/1.2 var(--head);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     cursor: pointer;
-    transition: border-color 0.15s, background 0.15s;
+    transition: border-color 0.15s, color 0.15s;
   }
-  .copy-btn:hover { border-color: var(--accent); }
-  .copy-btn.copied {
-    border-color: var(--green);
-    color: var(--green);
-  }
+  .copy-btn:hover { border-color: #dfa042; color: #dfa042; }
+  .copy-btn.copied { border-color: #52b778; color: #52b778; }
   pre {
     margin: 0;
-    padding: 14px 16px;
+    padding: 15px 16px;
     overflow-x: auto;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-family: var(--mono);
     font-size: 13px;
-    line-height: 1.55;
-    color: #dbe7f5;
+    line-height: 1.6;
+    color: var(--code-text);
   }
   code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 0.9em;
-    background: rgba(255, 255, 255, 0.07);
+    font-family: var(--mono);
+    font-size: 0.88em;
+    color: var(--inline-code-fg);
+    background: var(--inline-code-bg);
     padding: 1px 5px;
-    border-radius: 4px;
+    border-radius: 3px;
   }
   pre code {
     background: none;
     padding: 0;
+    color: inherit;
     font-size: inherit;
   }
+  .tok-cm { color: var(--tok-cm); font-style: italic; }
+  .tok-kw { color: var(--tok-kw); font-weight: 600; }
+  .tok-ty { color: var(--tok-ty); }
 
-  /* Diagrams */
+  /* Eye-comfortable diagram frames (no harsh stark-white glare in dark mode) */
   figure.diagram {
-    margin: 18px 0;
-    background: #ffffff;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    margin: 20px 0;
+    background: var(--diagram-bg);
+    border: 1px solid var(--line-hi);
+    border-radius: 6px;
     padding: 12px;
     text-align: center;
+    position: relative;
   }
   figure.diagram img {
     max-width: 100%;
     height: auto;
     display: block;
     margin: 0 auto;
-    border-radius: 6px;
+    border-radius: 4px;
+    cursor: zoom-in;
+    filter: var(--diagram-filter);
+    transition: opacity 0.15s, filter 0.15s;
+  }
+  figure.diagram img:hover { opacity: 0.96; }
+  .zoom-hint {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    font: 600 10.5px/1 var(--mono);
+    background: rgba(27, 25, 23, 0.8);
+    color: #ece6da;
+    padding: 4px 7px;
+    border-radius: 3px;
+    pointer-events: none;
   }
   figure.diagram figcaption {
     margin-top: 10px;
-    font-size: 12.5px;
-    color: #334155;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--diagram-cap);
     text-align: left;
+  }
+
+  /* Lightbox modal */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    background: rgba(16, 14, 12, 0.92);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    z-index: 100;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox-inner {
+    max-width: 94vw;
+    max-height: 92vh;
+    background: #f5f2eb;
+    border-radius: 8px;
+    padding: 14px;
+    position: relative;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+  }
+  .lightbox-inner img {
+    max-width: 90vw;
+    max-height: 82vh;
+    display: block;
+  }
+  .lightbox-close {
+    position: absolute;
+    top: -14px;
+    right: -14px;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid var(--amber);
+    background: #1b1917;
+    color: #ece6da;
+    font-size: 16px;
+    cursor: pointer;
   }
 
   /* Tables */
   table {
     width: 100%;
     border-collapse: collapse;
-    margin: 16px 0;
-    font-size: 13.5px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    margin: 18px 0;
+    font-size: 13.8px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
     overflow: hidden;
   }
   th, td {
-    padding: 9px 12px;
+    padding: 10px 12px;
     text-align: left;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
   }
   th {
-    background: var(--surface-2);
-    color: var(--text);
-    font-weight: 600;
+    background: var(--panel2);
+    color: var(--bone);
+    font: 700 13px/1.2 var(--head);
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
   }
   tr:last-child td { border-bottom: none; }
 
+  /* Interactive Labs */
+  .lab-box {
+    margin: 22px 0;
+    padding: 17px 19px;
+    background: var(--panel);
+    border: 1px solid rgba(223, 160, 66, 0.42);
+    border-radius: 6px;
+  }
+  .lab-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .lab-title {
+    font: 700 13px/1 var(--head);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--amber);
+  }
+  .sim-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0 14px;
+  }
+  .sim-btn {
+    background: var(--panel2);
+    color: var(--bone);
+    border: 1px solid var(--line-hi);
+    border-radius: 4px;
+    padding: 7px 11px;
+    font: 600 12.5px/1.1 var(--head);
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .sim-btn:hover { border-color: var(--amber); }
+  .sim-btn.active { background: var(--amber); color: #161108; border-color: var(--amber); }
+  .sim-btn.danger:hover { border-color: var(--red); }
+  .sim-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .sim-cell {
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 9px 11px;
+  }
+  .sim-k {
+    font: 600 10.5px/1.2 var(--head);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #a59e92;
+  }
+  .sim-v {
+    font: 700 16px/1.25 var(--mono);
+    font-variant-numeric: tabular-nums;
+    margin-top: 3px;
+    color: #ece6da;
+  }
+  .sim-v.ok { color: #52b778; }
+  .sim-v.bad { color: #e05a4f; }
+  .sim-v.warn { color: #dfa042; }
+  .lease-bar {
+    height: 8px;
+    background: var(--code-bg);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    overflow: hidden;
+    margin: 8px 0 6px;
+  }
+  .lease-fill {
+    height: 100%;
+    width: 100%;
+    background: var(--green);
+    transition: width 0.12s linear, background 0.15s;
+  }
+  .sim-note {
+    font-size: 13.5px;
+    color: var(--dim);
+    margin: 6px 0 0;
+  }
+
+  .policy-controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .policy-field label {
+    display: block;
+    font: 600 11px/1.2 var(--head);
+    color: var(--dim);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .policy-field select {
+    width: 100%;
+    background: var(--panel2);
+    color: var(--bone);
+    border: 1px solid var(--line-hi);
+    border-radius: 5px;
+    padding: 8px 10px;
+    font: 500 12.5px/1.3 var(--mono);
+  }
+  .policy-result {
+    border-radius: 6px;
+    padding: 13px 15px;
+    border: 1px solid var(--line);
+    background: var(--panel2);
+    font-size: 13.8px;
+    color: var(--text);
+  }
+  .policy-result.allow { border-color: rgba(82, 183, 120, 0.55); background: var(--green-dim); }
+  .policy-result.deny  { border-color: rgba(224, 90, 79, 0.55); background: var(--red-dim); }
+  .policy-result.warn  { border-color: rgba(223, 160, 66, 0.55); background: var(--amber-dim); }
+  .verdict-pill {
+    display: inline-block;
+    font: 700 11px/1 var(--head);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    padding: 4px 8px;
+    border-radius: 3px;
+    margin-bottom: 7px;
+  }
+  .policy-result.allow .verdict-pill { background: var(--green); color: #fff; }
+  .policy-result.deny  .verdict-pill { background: var(--red); color: #fff; }
+  .policy-result.warn  .verdict-pill { background: var(--amber); color: #161108; }
+  .policy-cmd {
+    margin-top: 9px;
+    font: 500 12px/1.45 var(--mono);
+    color: var(--code-text);
+    background: var(--code-bg);
+    padding: 8px 10px;
+    border-radius: 4px;
+    overflow-x: auto;
+  }
+
   /* Interactive Knowledge Check */
   .quiz {
-    margin: 22px 0;
+    margin: 24px 0;
     padding: 16px 18px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--qnx);
+    border-radius: 6px;
   }
   .quiz-title {
-    font-size: 12px;
-    font-weight: 700;
+    font: 700 12px/1 var(--head);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--blue);
+    letter-spacing: 0.07em;
+    color: var(--qnx);
     margin-bottom: 6px;
   }
   .quiz-q {
     font-weight: 600;
     margin-bottom: 10px;
-    color: var(--text);
+    color: var(--bone);
   }
   .quiz-opts {
     display: flex;
@@ -430,29 +771,43 @@
   }
   .quiz-opt {
     text-align: left;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    color: var(--text);
-    padding: 9px 12px;
-    border-radius: 7px;
+    background: var(--panel2);
+    border: 1px solid var(--line);
+    color: var(--bone);
+    padding: 10px 12px;
+    border-radius: 5px;
     cursor: pointer;
-    font-size: 13.5px;
+    font-size: 14px;
+    line-height: 1.45;
     transition: border-color 0.15s, background 0.15s;
   }
-  .quiz-opt:hover { border-color: var(--blue); }
-  .quiz-opt.correct {
-    border-color: var(--green);
-    background: var(--green-dim);
-  }
-  .quiz-opt.wrong {
-    border-color: var(--red);
-    background: var(--red-dim);
-  }
+  .quiz-opt:hover { border-color: var(--qnx); }
+  .quiz-opt.correct { border-color: var(--green); background: var(--green-dim); }
+  .quiz-opt.wrong   { border-color: var(--red); background: var(--red-dim); }
   .quiz-fb {
     margin-top: 10px;
-    font-size: 13px;
-    color: var(--muted);
+    font-size: 13.5px;
+    color: var(--dim);
     min-height: 18px;
+  }
+
+  /* Details / Troubleshooting */
+  details.trouble {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 11px 15px;
+    margin: 10px 0;
+  }
+  details.trouble summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--bone);
+    font-size: 14.5px;
+  }
+  details.trouble p {
+    margin: 8px 0 4px;
+    font-size: 14px;
   }
 
   /* Stat strip */
@@ -460,69 +815,92 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
     gap: 10px;
-    margin: 16px 0;
+    margin: 18px 0;
   }
   .stat-box {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
     padding: 12px 14px;
   }
   .stat-val {
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--accent);
-    line-height: 1.2;
+    font: 700 22px/1.15 var(--head);
+    color: var(--amber);
+    font-variant-numeric: tabular-nums;
   }
   .stat-lbl {
-    font-size: 12px;
-    color: var(--muted);
+    font-size: 12.5px;
+    color: var(--dim);
     margin-top: 3px;
+  }
+
+  /* Completion card */
+  .complete-card {
+    background: var(--green-dim);
+    border: 1px solid rgba(82, 183, 120, 0.5);
+    border-radius: 8px;
+    padding: 18px 20px;
+    margin-top: 22px;
+  }
+  .complete-card h3 {
+    margin: 0 0 8px;
+    font: 700 20px/1.2 var(--head);
+    color: var(--green);
+  }
+  .complete-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
   }
 
   /* Footer nav */
   .step-footer {
-    margin-top: 34px;
+    margin-top: 36px;
     padding-top: 18px;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--line);
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 12px;
   }
   .nav-btn {
-    background: var(--surface-2);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    background: var(--panel2);
+    color: var(--bone);
+    border: 1px solid var(--line-hi);
+    border-radius: 6px;
     padding: 10px 18px;
-    font-size: 14px;
-    font-weight: 600;
+    font: 700 14px/1 var(--head);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
     cursor: pointer;
     transition: border-color 0.15s, background 0.15s;
   }
-  .nav-btn:hover:not(:disabled) { border-color: var(--accent); }
+  .nav-btn:hover:not(:disabled) { border-color: var(--amber); }
   .nav-btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .nav-btn.primary {
-    background: var(--accent);
-    color: #141005;
-    border-color: var(--accent);
+    background: var(--amber);
+    color: #161108;
+    border-color: var(--amber);
   }
-  .nav-btn.primary:hover:not(:disabled) { background: #fbbf24; }
+  .nav-btn.primary:hover:not(:disabled) { filter: brightness(1.06); }
 
   @media (max-width: 860px) {
     .menu-btn { display: inline-block; }
     .sidebar {
       position: fixed;
-      left: -310px;
+      left: -320px;
       top: calc(var(--topbar-h) + 3px);
       z-index: 45;
       transition: left 0.2s ease;
-      box-shadow: 12px 0 30px rgba(0, 0, 0, 0.5);
+      box-shadow: 12px 0 30px rgba(0, 0, 0, 0.55);
     }
     .sidebar.open { left: 0; }
-    .main { padding: 22px 16px 70px; }
+    .main { padding: 24px 16px 72px; }
     .topbar-right .hide-sm { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
   }
 </style>
 </head>
@@ -531,13 +909,15 @@
 <header class="topbar">
   <div class="topbar-left">
     <button class="menu-btn" id="menuBtn" aria-label="Toggle steps menu">Steps</button>
+    <span class="brand-mark">DAVY</span>
     <span class="brand-badge">QNX 8.0 Codelab</span>
-    <span class="topbar-title">Building a Tamper-Resistant Safety Interlock (Davy)</span>
+    <span class="topbar-title">Tamper-Resistant Multi-Process Safety Interlock</span>
   </div>
   <div class="topbar-right">
+    <span class="time-pill hide-sm" id="timeRemain">~71 min left</span>
     <a class="pill-link" href="./">3D Mine Demo</a>
-    <a class="pill-link" href="./hmi.html">2D Console</a>
-    <a class="pill-link hide-sm" href="https://github.com/Sahvendra7/davy" target="_blank" rel="noopener">GitHub Repo</a>
+    <a class="pill-link subtle" href="./hmi.html">2D Console</a>
+    <a class="pill-link subtle hide-sm" href="https://github.com/Sahvendra7/davy" target="_blank" rel="noopener">GitHub</a>
   </div>
 </header>
 <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
@@ -545,42 +925,70 @@
 <div class="layout">
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-meta">
-      <span id="progressText">Step 1 of 8</span>
-      <span>~60 min total</span>
+      <strong id="progressText">Step 1 of 9</strong>
+      <span>5 min host &middot; 71 min full</span>
     </div>
     <ol class="step-nav" id="stepNav"></ol>
+    <div class="sidebar-score">
+      <div class="score-row"><span>Steps visited</span><strong id="stepsCount">1 / 9</strong></div>
+      <div class="score-row"><span>Knowledge checks</span><strong id="quizCount">0 / 4</strong></div>
+    </div>
   </aside>
 
   <main class="main">
 
     <!-- STEP 1 -->
-    <section class="step-card" data-step="1" data-title="Overview &amp; Threat Model" data-dur="3 min">
+    <section class="step-card" data-step="1" data-title="Overview &amp; Threat Model" data-dur="3" data-dur-label="3 min">
       <div class="step-eyebrow">Step 1 &middot; ~3 min</div>
       <h1>Overview &amp; Threat Model</h1>
-      <p>Standard safety watchdogs ask <em>"Is the software still alive?"</em> Official inquiries into underground coal-mine disasters—<strong>Pike River (2010)</strong>, <strong>Upper Big Branch (2010)</strong>, and <strong>Listvyazhnaya (2021)</strong>—show that production pressure pushes insiders to actively defeat methane monitors: bagging sensors, blowing compressed air on heads, bridging breakers, or altering software.</p>
-      <p>In this hands-on codelab, you will build, confine, and attack <strong>Davy</strong>—a 7-process anti-tamper methane safety interlock on <strong>QNX SDP 8.0.5</strong> (<code>QNX 8.0.0</code>, <code>aarch64le</code> in QEMU) that assumes an insider may try to fool, bridge, freeze, or kill it.</p>
+
+      <div class="meta-chips">
+        <span class="meta-chip qnx">QNX SDP 8.0.5 (aarch64le)</span>
+        <span class="meta-chip"><strong>Level:</strong> Intermediate&ndash;Advanced</span>
+        <span class="meta-chip"><strong>Platform:</strong> QEMU_virt &middot; macOS / Linux</span>
+        <span class="meta-chip"><strong>License:</strong> Apache-2.0</span>
+      </div>
+
+      <p>Standard safety watchdogs ask <em>"Is the software still alive?"</em> Official inquiries into underground coal-mine disasters&mdash;<strong>Pike River (2010)</strong>, <strong>Upper Big Branch (2010)</strong>, and <strong>Listvyazhnaya (2021)</strong>&mdash;show that production pressure pushes insiders to actively defeat methane monitors: bagging sensors, blowing compressed air on heads, bridging breakers, or altering software.</p>
+      <p>In this hands-on codelab, you will build, confine, attack, and extend <strong>Davy</strong>&mdash;a 7-process anti-tamper methane safety interlock on <strong>QNX SDP 8.0.5</strong> (<code>QNX 8.0.0</code>, <code>aarch64le</code> in QEMU) that assumes an insider may try to fool, bridge, freeze, or kill it.</p>
 
       <div class="stat-grid">
         <div class="stat-box"><div class="stat-val">7 Processes</div><div class="stat-lbl">Isolated UIDs 800&ndash;806, priorities 10&ndash;35</div></div>
         <div class="stat-box"><div class="stat-val">133 / 133</div><div class="stat-lbl">QNX 8.0 policy checks passed</div></div>
         <div class="stat-box"><div class="stat-val">26 / 26</div><div class="stat-lbl">Root confinement checks passed</div></div>
-        <div class="stat-box"><div class="stat-val">203 ms</div><div class="stat-lbl">Busy median trip vs 310 ms budget</div></div>
+        <div class="stat-box"><div class="stat-val">207 ms</div><div class="stat-lbl">Worst trip (48 QEMU runs vs 310 ms)</div></div>
+      </div>
+
+      <div class="track-grid">
+        <div class="track-card">
+          <h3>Track A: 5-Minute Host + Browser</h3>
+          <p>No QNX SDP installed yet? Complete Steps 1&ndash;5 &amp; Step 8 on macOS/Linux: run <code>make &amp;&amp; make test</code>, use both interactive labs below, test cheats in the <a href="./">3D Mine Demo</a>, and run <code>build/robot</code>.</p>
+        </div>
+        <div class="track-card qnx-track">
+          <h3>Track B: Full QNX 8.0 QEMU Lab (~71 min)</h3>
+          <p>Have a free <a href="https://www.qnx.com/products/everywhere" target="_blank" rel="noopener">QNX Everywhere SDP 8.0</a> license? Complete all 9 steps: boot QNX 8.0.5 <code>aarch64le</code> in QEMU, lock <code>davy.secpol</code> immutable, prove <code>root</code> gets <code>EPERM</code>, and finish the Step 9 challenge.</p>
+        </div>
       </div>
 
       <figure class="diagram">
+        <span class="zoom-hint">Click to zoom</span>
         <img src="./diagrams/01-system-architecture.svg" alt="Davy 7-process QNX 8.0 system architecture">
         <figcaption><strong>Figure 1:</strong> Davy's 7 QNX processes, their security types, UIDs, fixed priorities, message-passing channels, and read-only shared memory snapshots.</figcaption>
       </figure>
 
-      <h2>What you will build and verify</h2>
-      <ul>
-        <li>Separate a safety controller into <strong>7 QNX processes</strong> with distinct UIDs and priorities.</li>
-        <li>Prevent priority inversion using <code>ChannelCreate(_NTO_CHF_FIXED_PRIORITY | _NTO_CHF_DISCONNECT)</code>.</li>
-        <li>Verify kernel-authenticated sender security types on every message via <code>ConnectClientInfoExt(..., _NTO_CLIENTINFO_GETTYPEID)</code>.</li>
-        <li>Lend read-only telemetry through anonymous, PID-bound handles (<code>SHM_ANON</code> + <code>shm_create_handle</code>).</li>
-        <li>Compile and enforce an <strong>immutable QNX 8.0 security policy</strong> (<code>policy/davy.secpol</code>, <code>policy id: d199be93</code>) that refuses confined <code>root</code> with <code>EPERM</code>.</li>
-        <li>Prove fail-safe power drop under mid-cut <code>SIGKILL</code> and audit tamper-evident SHA-256 logs.</li>
-      </ul>
+      <h2>QNX 8.0 Primitives Covered (Exact Code Evidence Map)</h2>
+      <table>
+        <thead>
+          <tr><th>QNX 8.0 Mechanism</th><th>Verified File &amp; Function</th><th>Verified By</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Fixed-priority channels (<code>_NTO_CHF_FIXED_PRIORITY</code>)</td><td><code>src/port_qnx.c</code> &rarr; <code>port_open()</code></td><td><code>./judge.sh qnx</code> (207 ms worst trip under load)</td></tr>
+          <tr><td>Kernel sender type check (<code>ConnectClientInfoExt</code>)</td><td><code>src/port_qnx.c</code> &rarr; <code>port_only()</code>, <code>welcome()</code></td><td><code>./davy.sh cheat</code> (forged Reset dropped)</td></tr>
+          <tr><td>Anonymous PID-bound RO SHM (<code>SHM_ANON</code> + <code>shm_create_handle</code> / <code>shm_open_handle</code>)</td><td><code>src/port_qnx.c</code> &rarr; <code>shm_lend()</code>, <code>port_wait()</code>, <code>shm_borrow()</code></td><td><code>davy-sensor1</code>, <code>davy-sensor2</code>, <code>davy-view</code>, <code>davy-record</code></td></tr>
+          <tr><td>Non-blocking pulses &amp; bounded timeouts (<code>MsgSendPulse</code>, <code>TimerTimeout</code>)</td><td><code>src/port_qnx.c</code> &rarr; <code>port_send()</code>, <code>port_tell()</code>, <code>port_wait()</code></td><td>Zero-blocking 100 ms safety loop + background <code>connector()</code></td></tr>
+          <tr><td>Immutable kernel security policy (<code>secpolcompile</code>, <code>secpol -Q</code>)</td><td><code>policy/davy.secpol</code></td><td><code>./judge.sh security</code> (26/26 root checks)</td></tr>
+        </tbody>
+      </table>
 
       <div class="callout callout-warn">
         <strong>Scope &amp; Safety Notice:</strong> Davy runs against a <strong>simulated mine</strong> with simulated sensors and breakers on <strong>QEMU guest timing (not hardware)</strong>. It is <strong>not certified</strong> for underground deployment.
@@ -588,67 +996,106 @@
     </section>
 
     <!-- STEP 2 -->
-    <section class="step-card" data-step="2" data-title="Prerequisites &amp; Host Parity" data-dur="5 min">
+    <section class="step-card" data-step="2" data-title="Prerequisites &amp; Host Parity" data-dur="5" data-dur-label="5 min">
       <div class="step-eyebrow">Step 2 &middot; ~5 min</div>
       <h1>Prerequisites, Clean Host Build &amp; 140,000-Step Parity</h1>
       <p>Before booting QNX 8.0 in QEMU, verify the pure C11 safety core, lock-free seqlock snapshots, and 140,000-step C&harr;JS parity on your host machine.</p>
 
-      <h2>Toolchain requirements</h2>
+      <h2>Verified environment &amp; toolchain</h2>
       <ul>
-        <li><strong>Target (QNX 8.0):</strong> QNX SDP 8.0.5 (<code>qcc</code> / <code>aarch64-unknown-nto-qnx8.0.0-gcc</code>, <code>secpolcompile</code>) + <code>qemu-system-aarch64</code> (<code>QEMU_virt</code>, 2 CPUs).</li>
-        <li><strong>Host:</strong> <code>cc -std=gnu11</code>, <code>make</code>, <code>node</code>, <code>python3</code>.</li>
+        <li><strong>QNX 8.0 Target (Track B):</strong> Free <a href="https://www.qnx.com/products/everywhere" target="_blank" rel="noopener">QNX Everywhere</a> SDP 8.0.5 (<code>qcc</code> / <code>aarch64-unknown-nto-qnx8.0.0-gcc</code>, <code>secpolcompile</code>, <code>mkqnximage</code>) + <code>qemu-system-aarch64</code> (<code>QEMU_virt</code>, 2 CPUs) + Docker (on macOS via <code>qnx/linux.sh</code>).</li>
+        <li><strong>Host (Track A &amp; B):</strong> <code>cc -std=gnu11</code>, <code>make</code>, <code>node</code>, <code>python3</code>.</li>
       </ul>
 
       <div class="code-wrap">
         <div class="code-head"><span>bash &mdash; clone, build, and run host verification</span><button class="copy-btn">Copy</button></div>
-        <pre><code>git clone https://github.com/Sahvendra7/davy.git
+        <pre><code data-lang="sh">git clone https://github.com/Sahvendra7/davy.git
 cd davy
 make
 make test</code></pre>
       </div>
 
-      <p>You should see zero compiler warnings, zero torn seqlock reads, and exact C&harr;JS parity across 140,000 simulated steps:</p>
-
-      <div class="code-wrap">
-        <div class="code-head"><span>expected output</span><button class="copy-btn">Copy</button></div>
+      <div class="code-wrap output">
+        <div class="code-head"><span>expected output (verified on macOS / Linux host)</span><span class="verify-tag">&#10003; Check your terminal</span></div>
         <pre><code>snapshots: 1240 whole copies, 0 torn; a plain copy was torn 320315 times
 core: all tests pass
 parity: browser copy matches C over 140000 steps, 1 of them a machine stopped because its gas test ran out</code></pre>
       </div>
 
       <div class="callout callout-info">
-        <strong>Why C&harr;JS parity matters:</strong> The browser <a href="./">3D Mine Demo</a> and <a href="./hmi.html">2D Safety Console</a> execute the exact same state machine as <code>core/davy.c</code>, verified automatically on every <code>make test</code>.
+        <strong>What just happened:</strong> <code>make test</code> compiled the pure C11 safety core (<code>core/davy.c</code>), proved that Davy's seqlock prevents half-written shared-memory snapshots (0 torn reads vs 320,315 torn reads with a naive copy), ran the evolutionary adversary, and stepped the browser JS state machine (<code>web/davy.js</code>) side-by-side against C for 140,000 ticks with zero divergence.
       </div>
     </section>
 
     <!-- STEP 3 -->
-    <section class="step-card" data-step="3" data-title="Deterministic Core &amp; 1 s Lease" data-dur="8 min">
+    <section class="step-card" data-step="3" data-title="Deterministic Core &amp; 1 s Lease" data-dur="8" data-dur-label="8 min">
       <div class="step-eyebrow">Step 3 &middot; ~8 min</div>
       <h1>Deterministic C11 Core &amp; 1-Second Fail-Safe Power Lease</h1>
       <p>A naive interlock latches a <code>RUN = 1</code> bit. If the safety process freezes or dies while cutting, the machine keeps running in methane. Davy inverts the default: <strong>off is the default</strong>.</p>
-      <p><code>davy-interlock</code> refreshes permits every <code>100 ms</code> (<code>TICK_MS</code>). If <code>davy-power</code> stops receiving fresh permits for <code>1000 ms</code> (<code>STALE_MS</code>), both breakers open automatically and stay open until a full two-breaker start check completes.</p>
+      <p><code>davy-interlock</code> evaluates ten anti-tamper checks every <code>100 ms</code> (<code>TICK_MS</code>) and refreshes permits. If <code>davy-power</code> stops receiving fresh permits for <code>1000 ms</code> (<code>STALE_MS</code>), both breakers open automatically and stay open until told <code>0</code> ("off") and stepped through a full two-breaker start check again.</p>
+
+      <figure class="diagram">
+        <span class="zoom-hint">Click to zoom</span>
+        <img src="./diagrams/03-safety-decision-flow.svg" alt="Davy 10-check safety decision flow executed every 100 ms">
+        <figcaption><strong>Figure 2:</strong> The 10 safety and anti-tamper checks executed on every 100 ms reading in <code>core/davy.c</code>. The direct 2% CH<sub>4</sub> trip depends on no other check.</figcaption>
+      </figure>
 
       <div class="code-wrap">
-        <div class="code-head"><span>core/davy.h &mdash; timing constants</span><button class="copy-btn">Copy</button></div>
-        <pre><code>TICK_MS = 100,                      /* how often everything runs */
+        <div class="code-head"><span>core/davy.h &mdash; timing &amp; permit constants</span><button class="copy-btn">Copy</button></div>
+        <pre><code data-lang="c">enum { PERMIT_SWITCH = 1, PERMIT_BREAKER = 2 };
+TICK_MS = 100,                      /* how often everything runs */
 STALE_MS = 1000,                    /* a reading, permit or order older than this is void */
 TEST_LASTS_MS = 24 * 60 * 60 * 1000 /* official 2.2% gas test required every 24h */</code></pre>
       </div>
 
       <div class="code-wrap">
         <div class="code-head"><span>core/gate.h &mdash; monotonic permit validation &amp; step enforcement</span><button class="copy-btn">Copy</button></div>
-        <pre><code>if (at &lt;= g-&gt;at || at &gt; now || now - at &gt; STALE_MS)
-    return; /* replayed, out of order, or stale */
+        <pre><code data-lang="c">/* Start check order: 0 -&gt; PERMIT_BREAKER -&gt; PERMIT_SWITCH -&gt; both. */
+if (at &lt;= g-&gt;at || at &gt; now || now - at &gt; STALE_MS)
+    return; /* replayed, out of order, from the future, or too late */
 
+bool nonsense = bits &amp; ~(PERMIT_SWITCH | PERMIT_BREAKER);
 if (nonsense || now - g-&gt;at &gt; STALE_MS || !gate_step(g-&gt;bits, bits))
-    g-&gt;armed = false; /* lapsed, or jumped without stepping cleanly */</code></pre>
+    g-&gt;armed = false; /* lapsed, or a step skipped */
+g-&gt;bits = nonsense ? 0 : bits;
+g-&gt;at = at;
+if (!bits) g-&gt;armed = true; /* "off" is the only way back */</code></pre>
       </div>
 
-      <h2>Two-breaker pre-start bridge check</h2>
-      <p>Before every cut, Davy closes Breaker A alone, checks current, opens A, closes Breaker B alone, checks current, and only then closes both. If an insider bridged one breaker with a metal clip, current flows when only the other breaker is commanded&mdash;Davy detects the bridge and locks out.</p>
+      <!-- INTERACTIVE LAB #1: 1-SECOND PERMIT LEASE & BREAKER SIMULATOR -->
+      <div class="lab-box" id="leaseLab">
+        <div class="lab-head">
+          <span class="lab-title">Interactive Lab 1 &middot; 1-Second Power Lease &amp; Breaker Gate</span>
+          <span style="font-size:12px;color:var(--dim);">Models <code>core/gate.h</code> &amp; <code>src/power.c</code></span>
+        </div>
+        <p style="font-size:14px;margin-bottom:8px;">Trigger a fault below to watch how <code>davy-power</code>'s 1000 ms permit lease and dual-breaker gate react without trusting any latched <code>RUN</code> bit:</p>
+        <div class="sim-btns">
+          <button type="button" class="sim-btn active" data-sim="normal">Normal Cutting (100 ms permits)</button>
+          <button type="button" class="sim-btn danger" data-sim="gas">Inject 3.00% CH4 Surge</button>
+          <button type="button" class="sim-btn danger" data-sim="kill">SIGKILL davy-interlock</button>
+          <button type="button" class="sim-btn danger" data-sim="bridge">Bridge Switch (Pre-Start CHECK)</button>
+        </div>
+        <div class="sim-grid">
+          <div class="sim-cell"><div class="sim-k">Interlock State</div><div class="sim-v ok" id="simState">RUN</div></div>
+          <div class="sim-cell"><div class="sim-k">Permit Age</div><div class="sim-v ok" id="simAge">100 ms</div></div>
+          <div class="sim-cell"><div class="sim-k">Switch / Breaker</div><div class="sim-v ok" id="simBreakers">CLOSED / CLOSED</div></div>
+          <div class="sim-cell"><div class="sim-k">Machine Power</div><div class="sim-v ok" id="simPower">ENERGIZED</div></div>
+        </div>
+        <div class="lease-bar"><div class="lease-fill" id="leaseFill"></div></div>
+        <p class="sim-note" id="simNote">Fresh monotonic permits arrive every 100 ms (&lt; 1000 ms STALE_MS). Both breakers stay closed.</p>
+      </div>
 
-      <div class="quiz" data-answer="1">
-        <div class="quiz-title">Check Your Understanding</div>
+      <h2>Two-breaker pre-start bridge check &amp; recovery</h2>
+      <p>Before every cut, Davy steps strictly through <code>CHECK</code> (closes <code>PERMIT_BREAKER</code> alone and checks for stray motor current), then <code>CHECK2</code> (opens the breaker, closes <code>PERMIT_SWITCH</code> alone, checks current), and only then enters <code>RUN</code> (<code>PERMIT_SWITCH | PERMIT_BREAKER</code>). If an insider bridged either breaker with a metal clip, current flows when only the other breaker is commanded&mdash;Davy locks in <code>TAMPER</code>.</p>
+
+      <figure class="diagram">
+        <span class="zoom-hint">Click to zoom</span>
+        <img src="./diagrams/04-power-gate-recovery.svg" alt="Davy state machine and two-breaker power gate recovery">
+        <figcaption><strong>Figure 3:</strong> State transitions from <code>LOCKED</code> through the official 2.2% reference-gas test, sequential two-breaker checks (<code>CHECK</code> &rarr; <code>CHECK2</code>), and the 1-second fail-safe permit lease.</figcaption>
+      </figure>
+
+      <div class="quiz" data-qid="q1" data-answer="1" data-ok="Correct! Because gate_obey() in core/gate.h returns 0 whenever now - g->at > STALE_MS (1000 ms), freezing or killing davy-interlock automatically opens both breakers and forces a crash-safe TRIP_FAULT lock." data-bad="Not quite — Davy never latches a RUN bit. Re-read how STALE_MS (1000 ms) in core/gate.h expires permits automatically.">
+        <div class="quiz-title">Check Your Understanding &middot; 1 of 4</div>
         <div class="quiz-q">What happens if <code>davy-interlock</code> is frozen with <code>SIGSTOP</code> or killed with <code>SIGKILL</code> while the miner is cutting?</div>
         <div class="quiz-opts">
           <button class="quiz-opt" data-idx="0">The miner keeps cutting until the operator presses Stop.</button>
@@ -660,57 +1107,74 @@ if (nonsense || now - g-&gt;at &gt; STALE_MS || !gate_step(g-&gt;bits, bits))
     </section>
 
     <!-- STEP 4 -->
-    <section class="step-card" data-step="4" data-title="QNX 8.0 IPC, Types &amp; SHM" data-dur="10 min">
+    <section class="step-card" data-step="4" data-title="QNX 8.0 IPC, Types &amp; SHM" data-dur="10" data-dur-label="10 min">
       <div class="step-eyebrow">Step 4 &middot; ~10 min</div>
       <h1>Native QNX 8.0 IPC, Kernel Sender Identity &amp; Anonymous SHM</h1>
-      <p>Open <code>src/port_qnx.c</code> to see the four QNX Neutrino primitives that turn Davy's architecture into kernel-enforced isolation.</p>
+      <p>Open <code>src/port_qnx.c</code> to see the four QNX Neutrino 8.0 primitives that turn Davy's architecture into kernel-enforced isolation. Remove QNX and this entire security model collapses.</p>
 
       <h2>1. Fixed-priority channels (no priority inversion)</h2>
-      <p><code>davy-power</code> runs at priority <code>35</code> and <code>davy-interlock</code> at <code>30</code>. Using <code>_NTO_CHF_FIXED_PRIORITY</code> ensures low-priority clients (like <code>panel_t</code> or busy background load) can never lower a safety receiver's scheduling priority.</p>
+      <p><code>davy-power</code> runs at priority <code>35</code>, <code>davy-interlock</code> at <code>30</code>, sensors at <code>25</code>, <code>davy-rig</code> at <code>20</code>, and <code>davy-view</code>/<code>davy-record</code> at <code>10</code>. Using <code>_NTO_CHF_FIXED_PRIORITY</code> in <code>port_open()</code> ensures low-priority clients can never lower a safety receiver's scheduling priority.</p>
       <div class="code-wrap">
-        <div class="code-head"><span>src/port_qnx.c &mdash; fixed-priority channel creation</span><button class="copy-btn">Copy</button></div>
-        <pre><code>chid = ChannelCreate(_NTO_CHF_FIXED_PRIORITY | _NTO_CHF_DISCONNECT);
+        <div class="code-head"><span>src/port_qnx.c &mdash; port_open(): fixed-priority channel creation</span><button class="copy-btn">Copy</button></div>
+        <pre><code data-lang="c">chid = ChannelCreate(_NTO_CHF_FIXED_PRIORITY | _NTO_CHF_DISCONNECT);
 dispatch_t *d = chid == -1 ? NULL : dispatch_create_channel(chid, 0);
 if (!d || !name_attach(d, name, 0)) { perror(name); exit(1); }</code></pre>
       </div>
 
       <h2>2. Per-message kernel sender type check</h2>
-      <p>Both <code>panel_t</code> (the crew's Start button) and <code>official_t</code> (the safety official) are allowed to connect to <code>davy-interlock</code>. To stop a compromised Start button from forging an official Reset, Davy asks the QNX kernel for the sender's security type ID on every message:</p>
+      <p>Both <code>panel_t</code> (crew Start button) and <code>official_t</code> (safety official) are allowed to connect to <code>davy-interlock</code>. To stop a compromised Start button from forging an official Reset, <code>welcome()</code> asks the QNX kernel for the sender's security type ID while the sender is blocked in <code>MsgReceive()</code>:</p>
       <div class="code-wrap">
-        <div class="code-head"><span>src/port_qnx.c &mdash; ConnectClientInfoExt with _NTO_CLIENTINFO_GETTYPEID</span><button class="copy-btn">Copy</button></div>
-        <pre><code>struct _client_info *who;
+        <div class="code-head"><span>src/port_qnx.c &mdash; welcome(): ConnectClientInfoExt with _NTO_CLIENTINFO_GETTYPEID</span><button class="copy-btn">Copy</button></div>
+        <pre><code data-lang="c">struct _client_info *who;
 if (ConnectClientInfoExt(scoid, &amp;who,
         _NTO_CLIENTINFO_GETGROUPS | _NTO_CLIENTINFO_GETTYPEID) == -1)
     return false;
+/* The security type ID sits right after the supplementary groups. */
 if (who-&gt;flags &amp; _NTO_CI_FULL_GROUPS)
     type = (uint32_t)who-&gt;cred.grouplist[who-&gt;cred.ngroups];
 ClientInfoExtFree(&amp;who);</code></pre>
       </div>
 
       <h2>3. Anonymous, PID-bound, read-only shared memory</h2>
-      <p>Instead of placing writable shared-memory files in <code>/dev/shmem</code>, Davy allocates anonymous memory with <code>SHM_ANON</code> and mints a one-time, PID-bound <code>O_RDONLY</code> handle via <code>shm_create_handle</code> for authorized readers like <code>davy-view</code> and <code>davy-record</code>:</p>
+      <p>Instead of leaving writable objects in <code>/dev/shmem</code>, <code>shm_lend()</code> allocates anonymous memory with <code>SHM_ANON</code>. When an authorized peer sends <code>P_LEND</code>, <code>port_wait()</code> mints a one-time, PID-bound <code>O_RDONLY</code> handle via <code>shm_create_handle()</code>, which the peer maps via <code>shm_borrow()</code> (<code>shm_open_handle()</code> + <code>mmap(..., PROT_READ, ...)</code>):</p>
       <div class="code-wrap">
-        <div class="code-head"><span>src/port_qnx.c &mdash; SHM_ANON + shm_create_handle</span><button class="copy-btn">Copy</button></div>
-        <pre><code>lent = shm_open(SHM_ANON, O_RDWR | O_CREAT, 0600);
+        <div class="code-head"><span>src/port_qnx.c &mdash; shm_lend() &amp; port_wait(): SHM_ANON + shm_create_handle</span><button class="copy-btn">Copy</button></div>
+        <pre><code data-lang="c">lent = shm_open(SHM_ANON, O_RDWR | O_CREAT, 0600);
+/* On P_LEND message in port_wait(): */
 shm_handle_t h = 0;
 if (!ok || lent &lt; 0 || shm_create_handle(lent, info.pid, O_RDONLY, &amp;h, 0) == -1)
     h = 0;
 MsgReply(id, EOK, &amp;h, sizeof h);</code></pre>
       </div>
 
-      <h2>4. Bounded timeouts &amp; non-blocking pulses</h2>
-      <p>Safety peers communicate via <code>TimerTimeout(CLOCK_MONOTONIC, ...)</code> and non-blocking <code>MsgSendPulse</code>, so a stalled screen or recorder can never block the 100 ms interlock loop.</p>
+      <h2>4. Non-blocking pulses, bounded timeouts &amp; QNX UID architecture</h2>
+      <p><code>port_send()</code> uses non-blocking <code>MsgSendPulse()</code> on the safety chain, while <code>port_tell()</code> and <code>port_wait()</code> bound every synchronous <code>MsgSend()</code>/<code>MsgReceive()</code> with <code>TimerTimeout(CLOCK_MONOTONIC, ...)</code> and run <code>name_open()</code> in a dedicated <code>connector()</code> thread so a stalled peer can never block the 100 ms interlock loop.</p>
+
+      <div class="callout callout-info">
+        <strong>QNX Kernel Design Note (Why UID 800 is shared by the pulse chain):</strong> QNX refuses <code>MsgSendPulse()</code> across different UIDs by default. Therefore <code>davy-interlock</code>, <code>davy-power</code>, and <code>davy-rig</code> share UID <code>800</code> (still separated by distinct <code>secpol</code> types), while <code>davy-view</code> (<code>801</code>), <code>davy-record</code> (<code>802</code>), <code>panel_t</code> (<code>803</code>), <code>official_t</code> (<code>804</code>), <code>sensor1</code> (<code>805</code>), and <code>sensor2</code> (<code>806</code>) each run under their own UID and communicate via <code>MsgSend()</code> checked by <code>welcome()</code>.
+      </div>
+
+      <div class="quiz" data-qid="q2" data-answer="0" data-ok="Correct! Because panel_t and official_t both hold channel_connect to davy-interlock, the policy alone allows the connection — welcome() calls ConnectClientInfoExt(..., _NTO_CLIENTINFO_GETTYPEID) to verify the sender's kernel type on every message and drop forged Reset orders." data-bad="Not quite — both panel_t and official_t legitimately connect to davy-interlock, so welcome() inspects the kernel-authenticated sender type ID via ConnectClientInfoExt().">
+        <div class="quiz-title">Check Your Understanding &middot; 2 of 4</div>
+        <div class="quiz-q">Why does Davy call <code>ConnectClientInfoExt(..., _NTO_CLIENTINFO_GETTYPEID)</code> in addition to using <code>policy/davy.secpol</code>?</div>
+        <div class="quiz-opts">
+          <button class="quiz-opt" data-idx="0">Both <code>panel_t</code> and <code>official_t</code> can connect to <code>davy-interlock</code>, so <code>welcome()</code> checks each message's kernel type ID to stop <code>panel_t</code> from forging an official Reset.</button>
+          <button class="quiz-opt" data-idx="1">To encrypt the message payload with SHA-256 before sending it to <code>davy-view</code>.</button>
+          <button class="quiz-opt" data-idx="2">To let <code>davy-view</code> dynamically raise its own scheduling priority above 35.</button>
+        </div>
+        <div class="quiz-fb"></div>
+      </div>
     </section>
 
     <!-- STEP 5 -->
-    <section class="step-card" data-step="5" data-title="Immutable Security Policy" data-dur="10 min">
+    <section class="step-card" data-step="5" data-title="Immutable Security Policy + Lab" data-dur="10" data-dur-label="10 min">
       <div class="step-eyebrow">Step 5 &middot; ~10 min</div>
       <h1>Immutable QNX 8.0 Security Policy (<code>policy/davy.secpol</code>)</h1>
       <p>In QNX 8.0, <code>secpolcompile</code> turns a declarative policy file into a binary policy loaded into the kernel and locked immutable (<code>policy id: d199be93</code>). Davy's policy encodes the exact wiring diagram&mdash;any unlisted connection is denied by the kernel with <code>EPERM</code>, even if the caller runs as <code>uid 0</code> (root).</p>
 
       <div class="code-wrap">
         <div class="code-head"><span>policy/davy.secpol &mdash; channel wiring &amp; dropped abilities</span><button class="copy-btn">Copy</button></div>
-        <pre><code>allow interlock_t power_t:channel     connect;
+        <pre><code data-lang="secpol">allow interlock_t power_t:channel     connect;
 allow power_t     rig_t:channel       connect;
 allow rig_t       interlock_t:channel connect;
 allow sensor1_t   interlock_t:channel connect;
@@ -728,18 +1192,66 @@ ability network/jailroot;
 allow view_t self:ability { nonroot network/jailroot };</code></pre>
       </div>
 
+      <!-- INTERACTIVE LAB #2: QNX 8.0 KERNEL CONFINEMENT LAB -->
+      <div class="lab-box" id="policyLab">
+        <div class="lab-head">
+          <span class="lab-title">Interactive Lab 2 &middot; Test QNX 8.0 Kernel Confinement</span>
+          <span style="font-size:12px;color:var(--dim);">Grounded in verified <code>SECURITY_SCORECARD.md</code> (26/26)</span>
+        </div>
+        <p style="font-size:14px;margin-bottom:12px;">Pick any caller security type, UID (try escalating to <strong>root / uid 0</strong>), and attempted action to see what the QNX 8.0 kernel and Davy's <code>welcome()</code> check return:</p>
+        <div class="policy-controls">
+          <div class="policy-field">
+            <label for="labType">Caller Security Type</label>
+            <select id="labType">
+              <option value="visitor_t">visitor_t (rogue / untrusted)</option>
+              <option value="view_t">view_t (web HMI server)</option>
+              <option value="panel_t">panel_t (crew Start button)</option>
+              <option value="official_t">official_t (safety official)</option>
+              <option value="sensor1_t">sensor1_t (gas sensor 1)</option>
+              <option value="sensor2_t">sensor2_t (gas sensor 2)</option>
+              <option value="record_t">record_t (audit logger)</option>
+              <option value="rig_t">rig_t (simulated machine)</option>
+              <option value="interlock_t">interlock_t (safety logic)</option>
+              <option value="power_t">power_t (power gate)</option>
+              <option value="untyped">untyped root (console / OS service)</option>
+            </select>
+          </div>
+          <div class="policy-field">
+            <label for="labUid">Effective UID</label>
+            <select id="labUid">
+              <option value="0">uid 0 (root)</option>
+              <option value="801">uid 801&ndash;806 (non-root)</option>
+            </select>
+          </div>
+          <div class="policy-field">
+            <label for="labAction">Attempted Action</label>
+            <select id="labAction">
+              <option value="conn_power">Connect to davy-power channel</option>
+              <option value="conn_interlock">Connect to davy-interlock channel</option>
+              <option value="conn_rig">Connect to davy-rig channel</option>
+              <option value="forge_reset">Send official RESET order to interlock</option>
+              <option value="able_priv">Call procmgr_ability(able_priv) &rarr; become interlock_t</option>
+              <option value="signal_int">Send SIGSTOP / SIGKILL to davy-interlock</option>
+            </select>
+          </div>
+        </div>
+        <div class="policy-result deny" id="labOut"></div>
+      </div>
+
       <figure class="diagram">
+        <span class="zoom-hint">Click to zoom</span>
         <img src="./diagrams/02-qnx-security.svg" alt="QNX security confinement overview">
-        <figcaption><strong>Figure 2:</strong> Root under <code>visitor_t</code> is refused everywhere; root under any Davy type reaches only its declared wires; untyped root sits outside the policy (closed on the <code>system-confinement</code> branch).</figcaption>
+        <figcaption><strong>Figure 4:</strong> Root under <code>visitor_t</code> is refused everywhere; root under any Davy type reaches only its declared wires; untyped root sits outside the policy (closed on the <code>system-confinement</code> branch).</figcaption>
       </figure>
 
       <figure class="diagram">
+        <span class="zoom-hint">Click to zoom</span>
         <img src="./diagrams/06-qnx-permission-matrix.svg" alt="QNX 10-type root permission matrix">
-        <figcaption><strong>Figure 3:</strong> Measured 10-type permission matrix from <code>davy-probe</code> on QNX 8.0: only <code>interlock_t</code> reaches <code>davy-power</code> and only <code>power_t</code> reaches <code>davy-rig</code>.</figcaption>
+        <figcaption><strong>Figure 5:</strong> Measured 10-type permission matrix from <code>davy-probe</code> on QNX 8.0: only <code>interlock_t</code> reaches <code>davy-power</code> and only <code>power_t</code> reaches <code>davy-rig</code>.</figcaption>
       </figure>
 
-      <div class="quiz" data-answer="2">
-        <div class="quiz-title">Check Your Understanding</div>
+      <div class="quiz" data-qid="q3" data-answer="2" data-ok="Correct! On QNX 8.0, once secpol is loaded and locked immutable, typed processes cannot regain abilities via procmgr_ability(able_priv) even as uid 0 — connecting to davy-power returns EPERM." data-bad="Not quite — under QNX 8.0 security policies, uid 0 does NOT bypass type confinement. Try view_t + uid 0 in Interactive Lab 2 above.">
+        <div class="quiz-title">Check Your Understanding &middot; 3 of 4</div>
         <div class="quiz-q">A compromised web viewer (<code>view_t</code>) escalates to <code>uid 0</code> and calls <code>procmgr_ability()</code> to regain privileges and connect to <code>davy-power</code>. What happens on QNX 8.0?</div>
         <div class="quiz-opts">
           <button class="quiz-opt" data-idx="0">Because it is <code>uid 0</code>, QNX grants <code>channel_connect</code> to <code>power_t</code>.</button>
@@ -751,22 +1263,23 @@ allow view_t self:ability { nonroot network/jailroot };</code></pre>
     </section>
 
     <!-- STEP 6 -->
-    <section class="step-card" data-step="6" data-title="Boot QNX &amp; Prove Confinement" data-dur="10 min">
+    <section class="step-card" data-step="6" data-title="Boot QNX &amp; Prove Confinement" data-dur="10" data-dur-label="10 min">
       <div class="step-eyebrow">Step 6 &middot; ~10 min</div>
       <h1>Boot QNX 8.0 in QEMU &amp; Prove Root Confinement</h1>
-      <p>Boot the QNX 8.0.5 ARM64 guest image in QEMU and launch Davy with the immutable security policy enabled (<code>POLICY=1</code>):</p>
+      <p>Build the bootable QNX 8.0.5 ARM64 disk image (with compiled <code>davy.secpol</code> embedded), boot QEMU, and launch Davy with the immutable security policy enabled (<code>POLICY=1</code>):</p>
 
       <div class="code-wrap">
-        <div class="code-head"><span>bash &mdash; boot QNX guest and launch confined stack</span><button class="copy-btn">Copy</button></div>
-        <pre><code>qnx/boot.sh
-qnx/ssh.sh 'echo up'
-POLICY=1 qnx/run.sh</code></pre>
+        <div class="code-head"><span>bash &mdash; build QNX image, boot guest, and launch confined stack</span><button class="copy-btn">Copy</button></div>
+        <pre><code data-lang="sh">qnx/image.sh          # one-time: builds bootable QNX disk with policy/davy.secpol
+qnx/boot.sh           # boots QNX 8.0.5 aarch64le in QEMU (leave running)
+qnx/ssh.sh 'echo up'  # in another terminal: confirm SSH is ready
+POLICY=1 qnx/run.sh   # cross-compile, deploy, and start all 7 confined processes</code></pre>
       </div>
 
       <p>Now inspect the live QNX kernel, immutable policy ID, 7 isolated processes, and test <code>root</code> running as <code>visitor_t</code> inside the guest (via <code>qnx/ssh.sh</code>):</p>
 
-      <div class="code-wrap">
-        <div class="code-head"><span>qnx shell &mdash; verify kernel, policy, processes, and EPERM</span><button class="copy-btn">Copy</button></div>
+      <div class="code-wrap output">
+        <div class="code-head"><span>qnx shell &mdash; expected output verifying kernel, policy, processes, and EPERM</span><span class="verify-tag">&#10003; Check your terminal</span></div>
         <pre><code>root@davy:/data/davy# uname -a
 QNX davy 8.0.0 2026/06/05-16:21:14EDT QEMU_virt aarch64le
 
@@ -792,8 +1305,23 @@ connect davy-rig: refused (Operation not permitted)</code></pre>
       <h2>Reproduce the automated judge scorecards</h2>
       <div class="code-wrap">
         <div class="code-head"><span>bash &mdash; 133/133 policy checks &amp; 26/26 root confinement checks</span><button class="copy-btn">Copy</button></div>
-        <pre><code>./judge.sh qnx
+        <pre><code data-lang="sh">./judge.sh qnx
 ./judge.sh security</code></pre>
+      </div>
+
+      <div class="code-wrap output">
+        <div class="code-head"><span>expected output excerpt (evidence/.../SECURITY_SCORECARD.md)</span><span class="verify-tag">&#10003; 26 / 26 PASS</span></div>
+        <pre><code>PASS: a policy is loaded, and nothing can change it until a reboot
+PASS: root as interlock_t reaches power and nothing else
+PASS: root as view_t reaches none of the Davy programs
+PASS: root as visitor_t, even after asking for able_priv, cannot connect davy-power
+PASS: root as visitor_t, even after asking for able_priv, cannot become interlock_t
+PASS: root as visitor_t, even after asking for able_priv, cannot signal Davy
+# Summary: 26 passed, 0 failed</code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <strong>What just happened:</strong> <code>davy-probe connect</code> and <code>davy-probe gain &lt;pid&gt;</code> ran as <code>uid 0</code> under every security type in <code>policy/davy.secpol</code>, attempting both direct channel connects and privilege escalation via <code>procmgr_ability(able_priv)</code>. QNX refused every unauthorized wire with <code>EPERM</code>.
       </div>
 
       <div class="callout callout-ok">
@@ -802,20 +1330,21 @@ connect davy-rig: refused (Operation not permitted)</code></pre>
     </section>
 
     <!-- STEP 7 -->
-    <section class="step-card" data-step="7" data-title="Live Gas Trip &amp; Mid-Cut SIGKILL" data-dur="10 min">
+    <section class="step-card" data-step="7" data-title="Live Gas Trip &amp; Mid-Cut SIGKILL" data-dur="10" data-dur-label="10 min">
       <div class="step-eyebrow">Step 7 &middot; ~10 min</div>
       <h1>Live Gas Trip, Hash-Chained Log &amp; Mid-Cut <code>SIGKILL</code></h1>
       <p>With <code>POLICY=1 qnx/run.sh</code> running, open <code>http://localhost:8077/hmi.html</code> (which auto-connects to live QNX <code>davy-view</code> telemetry) and run this end-to-end attack sequence inside QNX:</p>
 
       <div class="code-wrap">
-        <div class="code-head"><span>qnx shell &mdash; gas test, 3.00% CH4 trip, log audit, and mid-cut SIGKILL</span><button class="copy-btn">Copy</button></div>
-        <pre><code># 1. Official 2.2% reference-gas test &amp; start cutting
+        <div class="code-head"><span>qnx shell &mdash; reset, gas test, 3.00% CH4 trip, log audit, and mid-cut SIGKILL</span><button class="copy-btn">Copy</button></div>
+        <pre><code data-lang="sh"># 1. Clear initial no_state lock, run official 2.2% gas test, and start cutting
+on -T official_t -u 804:804 build/qnx/davy-ctl reset
 on -T official_t -u 804:804 build/qnx/davy-ctl test
 on -T panel_t    -u 803:803 build/qnx/davy-ctl gas 220
 on -T panel_t    -u 803:803 build/qnx/davy-ctl gas 40
 on -T panel_t    -u 803:803 build/qnx/davy-ctl start
 
-# 2. Inject 3.00% CH4 -&gt; verify trip_ms and SHA-256 hash-chained log
+# 2. Inject 3.00% CH4 (gas 300) -&gt; verify trip_ms and SHA-256 hash-chained log
 on -T panel_t -u 803:803 build/qnx/davy-ctl gas 300
 build/qnx/davy-ctl status
 tail -1 build/record/record.txt
@@ -828,12 +1357,28 @@ slay -f -s KILL davy-interlock
 
 # 4. Restart davy-interlock -&gt; returns TRIP_FAULT why=killed (refuses Start)
 on -p 30 -T interlock_t -u 800:800 build/qnx/davy-interlock build/state/interlock.state &amp;
-on -T panel_t -u 803:803 build/qnx/davy-ctl start</code></pre>
+on -T panel_t -u 803:803 build/qnx/davy-ctl start
+build/qnx/davy-ctl status</code></pre>
+      </div>
+
+      <div class="code-wrap output">
+        <div class="code-head"><span>expected output highlights</span><span class="verify-tag">&#10003; Check your terminal</span></div>
+        <pre><code># After step 2 (3.00% CH4 surge):
+state=TRIP_GAS ... air=300 ... motor=0 ... trip_ms=203 ... guarded=1
+record: OK (N lines, last hash: &lt;16-hex-sha256&gt;)
+
+# After step 4 (restarting interlock after mid-cut SIGKILL):
+state=TRIP_FAULT why=killed ... motor=0 ... guarded=1   # panel_t start refused until official_t reset + gas test</code></pre>
+      </div>
+
+      <div class="callout callout-info">
+        <strong>What just happened:</strong> First, injecting <code>3.00% CH4</code> (<code>gas 300</code>, hundredths of a percent) tripped both breakers within ~203 ms and appended a SHA-256 hash-chained record verified by <code>davy-record --check</code>. Second, killing <code>davy-interlock</code> mid-cut caused <code>davy-power</code>'s 1000 ms permit lease to expire, dropping both breakers automatically. When restarted, <code>davy-interlock</code> read its atomic crash-safe state file (<code>interlock.state</code>), saw it had died in <code>RUN</code>, and locked in <code>TRIP_FAULT why=killed</code>.
       </div>
 
       <figure class="diagram">
+        <span class="zoom-hint">Click to zoom</span>
         <img src="./diagrams/03-reaction-time.svg" alt="QNX 8.0 methane trip reaction time vs 310 ms budget">
-        <figcaption><strong>Figure 4:</strong> Measured trip latency from 2% CH<sub>4</sub> reading to both breakers open (48 QEMU trips): <strong>203 ms</strong> busy median, <strong>207 ms</strong> worst-case against a <strong>310 ms</strong> budget (QEMU guest time).</figcaption>
+        <figcaption><strong>Figure 6:</strong> Measured trip latency from 2% CH<sub>4</sub> reading to both breakers open (48 QEMU trips): <strong>203 ms</strong> busy median, <strong>207 ms</strong> worst-case against a <strong>310 ms</strong> budget (QEMU guest time).</figcaption>
       </figure>
 
       <table>
@@ -846,22 +1391,42 @@ on -T panel_t -u 803:803 build/qnx/davy-ctl start</code></pre>
           <tr><td>Interlock restarts</td><td>Reads crash-safe <code>interlock.state</code>, enters <code>TRIP_FAULT (why=killed)</code>, and refuses crew <code>start</code>.</td></tr>
         </tbody>
       </table>
+
+      <div class="quiz" data-qid="q4" data-answer="1" data-ok="Correct! Davy writes locks atomically (write temp -> fsync -> rename) to interlock.state. If it died while in RUN, davy_recover() refuses crew start and requires an official_t reset plus a fresh 2.2% reference-gas check." data-bad="Not quite — restarting after a mid-cut crash is a classic insider bypass. Davy detects that it died in RUN from interlock.state and locks into TRIP_FAULT (why=killed).">
+        <div class="quiz-title">Check Your Understanding &middot; 4 of 4</div>
+        <div class="quiz-q">After <code>slay -f -s KILL davy-interlock</code> mid-cut, the crew restarts <code>davy-interlock</code> and presses Start via <code>panel_t</code>. Why does the machine refuse to start?</div>
+        <div class="quiz-opts">
+          <button class="quiz-opt" data-idx="0">Because <code>davy-view</code> holds a write lock on the breakers.</button>
+          <button class="quiz-opt" data-idx="1"><code>davy_recover()</code> reads <code>interlock.state</code>, sees it died in <code>RUN</code>, locks <code>TRIP_FAULT (why=killed)</code>, and requires an <code>official_t</code> reset + gas test.</button>
+          <button class="quiz-opt" data-idx="2">Because <code>slay</code> permanently deletes the binary from QNX.</button>
+        </div>
+        <div class="quiz-fb"></div>
+      </div>
     </section>
 
     <!-- STEP 8 -->
-    <section class="step-card" data-step="8" data-title="Adversarial Testing &amp; Limits" data-dur="5 min">
+    <section class="step-card" data-step="8" data-title="Adversarial Testing &amp; Limits" data-dur="5" data-dur-label="5 min">
       <div class="step-eyebrow">Step 8 &middot; ~5 min</div>
       <h1>Adversarial Testing (<code>core/robot.c</code>) &amp; Honest Physical Limits</h1>
       <p>Davy includes an evolutionary adversary (<code>core/robot.c</code>) that mutates multi-step cheat plans against the real C11 interlock&mdash;testing <strong>576,029 attack attempts</strong> (~201,679 distinct plans) across 50 seeds.</p>
 
       <div class="code-wrap">
-        <div class="code-head"><span>bash &mdash; run the evolutionary adversary</span><button class="copy-btn">Copy</button></div>
-        <pre><code>build/robot</code></pre>
+        <div class="code-head"><span>bash &mdash; run the evolutionary adversary (single seed or 50-seed sweep)</span><button class="copy-btn">Copy</button></div>
+        <pre><code data-lang="sh">build/robot            # fast single-seed adversarial search
+core/robot_seeds.sh    # full 50-seed sweep (reproduces evidence/robot-seeds.txt)</code></pre>
+      </div>
+
+      <div class="code-wrap output">
+        <div class="code-head"><span>expected outcome (50-seed gate)</span><span class="verify-tag">&#10003; 0 defeats &le; 3 tricks</span></div>
+        <pre><code># Gate: 0 plans of &lt;= 3 tricks may keep the machine cutting in &gt;= 2% CH4 for &gt; 10.0 s
+# Worst 3-trick plan across 50 seeds: 9.9 s (PASS)
+# Saved regression plans in core/robot_plans.txt: all blocked (PASS)</code></pre>
       </div>
 
       <figure class="diagram">
+        <span class="zoom-hint">Click to zoom</span>
         <img src="./diagrams/05-adversarial-testing.svg" alt="Adversarial testing across 50 seeds">
-        <figcaption><strong>Figure 5:</strong> Across 50 seeds, <strong>0</strong> plans of &le; 3 tricks beat the 10-second gate (worst: 9.9 s). The adversary also found the wedged-Start-button flaw (now fixed) and maps out Davy's real physical limits.</figcaption>
+        <figcaption><strong>Figure 7:</strong> Across 50 seeds, <strong>0</strong> plans of &le; 3 tricks beat the 10-second gate (worst: 9.9 s). The adversary also found the wedged-Start-button flaw (now fixed) and maps out Davy's real physical limits.</figcaption>
       </figure>
 
       <h2>Three honest physical limits (published openly)</h2>
@@ -870,18 +1435,96 @@ on -T panel_t -u 803:803 build/qnx/davy-ctl start</code></pre>
         <li><strong>10-second dual-sensor replay / 4 timed tricks:</strong> Feeding recorded clean air or timing 4 coordinated tricks requires a 3rd independent sensor or signed sensor heads.</li>
         <li><strong>Bagging both sensors with the experimental coal rule off:</strong> In real mines, methane arrival time varies by heading and airflow, so the coal rule is explicitly marked experimental and site-calibrated.</li>
       </ul>
+    </section>
 
-      <div class="callout callout-ok">
-        <strong>Codelab Complete!</strong> You have built, confined, verified, and attacked a 7-process QNX 8.0 safety interlock. Try the cheats interactively right now in the <a href="./">3D Mine Demo</a> or <a href="./hmi.html">2D Safety Console</a>, or inspect the full evidence in the <a href="https://github.com/Sahvendra7/davy" target="_blank" rel="noopener">GitHub repository</a>.
+    <!-- STEP 9 -->
+    <section class="step-card" data-step="9" data-title="Hands-On Challenge &amp; Troubleshooting" data-dur="10" data-dur-label="10 min">
+      <div class="step-eyebrow">Step 9 &middot; ~10 min</div>
+      <h1>Hands-On Challenge, Troubleshooting &amp; What You Learned</h1>
+      <p>Now move from reading to engineering: extend Davy's QNX 8.0 security policy yourself and prove negative enforcement on the kernel.</p>
+
+      <h2>Challenge: Add a Confined <code>audit_t</code> Inspector Type</h2>
+      <p>Suppose a mine safety inspector plugs in a read-only diagnostic tool (<code>audit_t</code>) that should be allowed to query <code>davy-interlock</code>, but must <strong>never</strong> connect to <code>davy-power</code> or <code>davy-rig</code>&mdash;even if compromised as <code>uid 0</code>.</p>
+      <ol>
+        <li>Open <code>policy/davy.secpol</code> and add these three lines:
+          <div class="code-wrap">
+            <div class="code-head"><span>policy/davy.secpol &mdash; add confined audit_t type</span><button class="copy-btn">Copy</button></div>
+            <pre><code data-lang="secpol">type audit_t;
+allow audit_t interlock_t:channel connect;
+allow audit_t self:ability pgrp;</code></pre>
+          </div>
+        </li>
+        <li>Rebuild the QNX image with <code>qnx/image.sh</code> and reboot QEMU (<code>qnx/boot.sh</code>)&mdash;remember, QNX locks the active policy immutable until reboot!</li>
+        <li>Verify positive and negative enforcement inside QNX as <code>root</code>:
+          <div class="code-wrap">
+            <div class="code-head"><span>qnx shell &mdash; verify audit_t confinement</span><button class="copy-btn">Copy</button></div>
+            <pre><code data-lang="sh">on -T audit_t build/qnx/davy-probe connect</code></pre>
+          </div>
+        </li>
+        <li><strong>Success criteria:</strong> <code>connect davy-interlock: allowed</code>, while both <code>davy-power</code> and <code>davy-rig</code> return <code>refused (Operation not permitted)</code>. Bonus: verify that <code>on -T audit_t build/qnx/davy-ctl reset</code> is still dropped by <code>welcome()</code> in <code>src/port_qnx.c</code>!</li>
+      </ol>
+
+      <h2>Troubleshooting Common QNX 8.0 Pitfalls</h2>
+
+      <details class="trouble">
+        <summary>Davy refuses to start the machine with <code>guarded=0</code> or exits immediately</summary>
+        <p>By design, Davy refuses to energize the machine when no QNX security policy is active. On QNX, launch with <code>POLICY=1 qnx/run.sh</code>. On macOS/Linux (or unguarded QNX demos), pass <code>DAVY_UNGUARDED=1</code> (which displays a red warning banner). Note that <code>RELEASE=1</code> builds ignore <code>DAVY_UNGUARDED=1</code> completely.</p>
+      </details>
+
+      <details class="trouble">
+        <summary><code>qnx/boot.sh</code> fails because the disk image is missing</summary>
+        <p>Run <code>qnx/image.sh</code> once first to compile <code>policy/davy.secpol</code> and generate the bootable QNX 8.0.5 ARM64 disk image. Ensure QNX SDP 8.0 is installed in <code>~/qnx800</code> (and Docker is running if on macOS).</p>
+      </details>
+
+      <details class="trouble">
+        <summary>QEMU fails on Apple Silicon if you try to enable HVF acceleration</summary>
+        <p>QNX's ARM64 startup requires a GIC CPU interface that Apple's Hypervisor.framework (HVF) does not expose to QEMU guests. Leave <code>qnx/boot.sh</code> on its default software TCG emulation; guest timing stays under 207 ms vs the 310 ms budget.</p>
+      </details>
+
+      <details class="trouble">
+        <summary>Edited <code>policy/davy.secpol</code>, but the running QNX guest still uses the old rules</summary>
+        <p><code>secpol -Q</code> shows <code>(immutable)</code>: once locked, even <code>uid 0</code> cannot hot-swap the kernel policy. Rebuild with <code>qnx/image.sh</code> and reboot the QEMU guest so the new compiled policy loads at boot.</p>
+      </details>
+
+      <details class="trouble">
+        <summary>Port 8077 or channel name already in use on a second run</summary>
+        <p>A previous Davy instance is still running inside the QNX guest. Clean up with <code>qnx/ssh.sh 'slay -f davy-interlock davy-power davy-rig davy-sensor1 davy-sensor2 davy-record davy-view'</code> before re-running <code>POLICY=1 qnx/run.sh</code>.</p>
+      </details>
+
+      <h2>What You Learned</h2>
+      <ul>
+        <li>How to architect a fail-safe, lease-based safety interlock in C11 where <strong>off is the default</strong> (100 ms tick, 1000 ms permit expiry).</li>
+        <li>How to combine QNX 8.0 <strong>fixed-priority channels</strong>, <strong><code>ConnectClientInfoExt(_NTO_CLIENTINFO_GETTYPEID)</code></strong>, and <strong><code>SHM_ANON</code> + <code>shm_create_handle</code></strong> for defense-in-depth IPC.</li>
+        <li>How to compile and enforce an <strong>immutable QNX 8.0 security policy</strong> that confines even <code>uid 0</code> processes with <code>EPERM</code>.</li>
+        <li>How to test safety invariants adversarially with an evolutionary attacker and publish honest physical limits.</li>
+      </ul>
+
+      <div class="complete-card">
+        <h3>Codelab Complete</h3>
+        <p style="margin:0 0 8px;">You have built, confined, verified, and attacked a 7-process QNX 8.0 safety interlock. Ready to see every cheat run live?</p>
+        <div class="complete-actions">
+          <a class="pill-link" href="./">Launch 3D Mine Demo &rarr;</a>
+          <a class="pill-link subtle" href="./hmi.html">Open 2D Safety Console</a>
+          <a class="pill-link subtle" href="https://github.com/Sahvendra7/davy/tree/system-confinement" target="_blank" rel="noopener">Explore Whole-System Confinement</a>
+          <a class="pill-link subtle" href="https://github.com/Sahvendra7/davy" target="_blank" rel="noopener">Inspect Full Scorecards on GitHub</a>
+        </div>
       </div>
     </section>
 
     <nav class="step-footer" aria-label="Step navigation">
       <button class="nav-btn" id="prevBtn">&larr; Previous</button>
-      <span id="footerHint" style="font-size:12.5px;color:var(--muted);">Use &larr; / &rarr; keys to navigate</span>
+      <span id="footerHint" style="font-size:12.5px;color:var(--dim);">Use &larr; / &rarr; keys &middot; Click any diagram to zoom</span>
       <button class="nav-btn primary" id="nextBtn">Next &rarr;</button>
     </nav>
   </main>
+</div>
+
+<!-- Diagram Lightbox -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Zoomed diagram">
+  <div class="lightbox-inner">
+    <button class="lightbox-close" id="lbClose" aria-label="Close zoomed diagram">&times;</button>
+    <img id="lbImg" src="" alt="">
+  </div>
 </div>
 
 <script>
@@ -890,13 +1533,36 @@ on -T panel_t -u 803:803 build/qnx/davy-ctl start</code></pre>
   var nav = document.getElementById('stepNav');
   var fill = document.getElementById('progressFill');
   var progressText = document.getElementById('progressText');
+  var timeRemain = document.getElementById('timeRemain');
+  var stepsCount = document.getElementById('stepsCount');
+  var quizCount = document.getElementById('quizCount');
   var prevBtn = document.getElementById('prevBtn');
   var nextBtn = document.getElementById('nextBtn');
   var sidebar = document.getElementById('sidebar');
   var menuBtn = document.getElementById('menuBtn');
   var total = cards.length;
   var current = 0;
-  var visited = {};
+
+  var STORE_KEY = 'davy_codelab_v3';
+  var state = { visited: {}, quizzes: {} };
+  try {
+    var saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+    if (saved && typeof saved === 'object') {
+      state.visited = saved.visited || {};
+      state.quizzes = saved.quizzes || {};
+    }
+  } catch (e) {}
+
+  function saveState() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function updateSidebarStats() {
+    var vCount = Object.keys(state.visited).length;
+    var qCount = Object.keys(state.quizzes).filter(function (k) { return state.quizzes[k]; }).length;
+    if (stepsCount) stepsCount.textContent = vCount + ' / ' + total;
+    if (quizCount) quizCount.textContent = qCount + ' / 4';
+  }
 
   cards.forEach(function (card, idx) {
     var li = document.createElement('li');
@@ -905,7 +1571,7 @@ on -T panel_t -u 803:803 build/qnx/davy-ctl start</code></pre>
     btn.dataset.idx = String(idx);
     btn.innerHTML =
       '<span class="step-num">' + (idx + 1) + '</span>' +
-      '<span>' + card.dataset.title + '<span class="step-dur">' + card.dataset.dur + '</span></span>';
+      '<span>' + card.dataset.title + '<span class="step-dur">' + card.dataset.durLabel + '</span></span>';
     btn.addEventListener('click', function () {
       goTo(idx, true);
       sidebar.classList.remove('open');
@@ -919,20 +1585,27 @@ on -T panel_t -u 803:803 build/qnx/davy-ctl start</code></pre>
   function goTo(idx, pushHash) {
     if (idx < 0 || idx >= total) return;
     current = idx;
-    visited[idx] = true;
+    state.visited[idx] = true;
+    saveState();
 
     cards.forEach(function (c, i) { c.classList.toggle('active', i === idx); });
     navBtns.forEach(function (b, i) {
       b.classList.toggle('active', i === idx);
-      b.classList.toggle('done', !!visited[i] && i < idx);
+      b.classList.toggle('done', !!state.visited[i] && i !== idx);
     });
 
     var pct = ((idx + 1) / total) * 100;
     fill.style.width = pct + '%';
     progressText.textContent = 'Step ' + (idx + 1) + ' of ' + total;
+
+    var rem = 0;
+    for (var j = idx; j < total; j++) rem += parseInt(cards[j].dataset.dur || '0', 10);
+    if (timeRemain) timeRemain.textContent = '~' + rem + ' min left';
+
     prevBtn.disabled = idx === 0;
     nextBtn.textContent = idx === total - 1 ? 'Done \u2713' : 'Next \u2192';
     nextBtn.disabled = idx === total - 1;
+    updateSidebarStats();
 
     if (pushHash) {
       try { history.replaceState(null, '', '#step-' + (idx + 1)); } catch (e) {}
@@ -944,17 +1617,36 @@ on -T panel_t -u 803:803 build/qnx/davy-ctl start</code></pre>
   nextBtn.addEventListener('click', function () { goTo(current + 1, true); });
   menuBtn.addEventListener('click', function () { sidebar.classList.toggle('open'); });
 
-  document.addEventListener('keydown', function (e) {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
-    if (e.key === 'ArrowRight' && current < total - 1) goTo(current + 1, true);
-    if (e.key === 'ArrowLeft' && current > 0) goTo(current - 1, true);
+  /* Lightweight syntax highlighting */
+  function escHtml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function highlightCode(text, lang) {
+    var h = escHtml(text);
+    if (lang === 'c') {
+      h = h.replace(/(\/\*[\s\S]*?\*\/)/g, '<span class="tok-cm">$1</span>');
+      h = h.replace(/\b(if|return|struct|enum|bool|false|true|uint32_t|int|void)\b/g, '<span class="tok-kw">$1</span>');
+      h = h.replace(/\b(ChannelCreate|dispatch_create_channel|name_attach|ConnectClientInfoExt|ClientInfoExtFree|shm_open|shm_create_handle|MsgReply|gate_step|perror|exit)\b/g, '<span class="tok-ty">$1</span>');
+    } else if (lang === 'secpol') {
+      h = h.replace(/(#[^\n]*)/g, '<span class="tok-cm">$1</span>');
+      h = h.replace(/\b(allow_attach|allow|ability|type|self)\b/g, '<span class="tok-kw">$1</span>');
+      h = h.replace(/\b([a-z0-9]+_t)\b/g, '<span class="tok-ty">$1</span>');
+    } else if (lang === 'sh') {
+      h = h.replace(/(#[^\n]*)/g, '<span class="tok-cm">$1</span>');
+      h = h.replace(/\b(git|cd|make|on|slay|tail|echo)\b/g, '<span class="tok-kw">$1</span>');
+    }
+    return h;
+  }
+  document.querySelectorAll('pre code[data-lang]').forEach(function (el) {
+    el.dataset.raw = el.textContent;
+    el.innerHTML = highlightCode(el.textContent, el.dataset.lang);
   });
 
   /* Copy-to-clipboard buttons */
   document.querySelectorAll('.copy-btn').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var codeEl = btn.closest('.code-wrap').querySelector('pre code');
-      var text = codeEl ? codeEl.textContent : '';
+      var text = codeEl ? (codeEl.dataset.raw || codeEl.textContent) : '';
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text).then(function () {
           btn.textContent = 'Copied';
@@ -968,26 +1660,215 @@ on -T panel_t -u 803:803 build/qnx/davy-ctl start</code></pre>
     });
   });
 
-  /* Knowledge checks */
+  /* Diagram click-to-zoom lightbox */
+  var lb = document.getElementById('lightbox');
+  var lbImg = document.getElementById('lbImg');
+  var lbClose = document.getElementById('lbClose');
+  document.querySelectorAll('figure.diagram img').forEach(function (img) {
+    img.addEventListener('click', function () {
+      lbImg.src = img.src;
+      lbImg.alt = img.alt;
+      lb.classList.add('open');
+    });
+  });
+  function closeLb() { lb.classList.remove('open'); }
+  lbClose.addEventListener('click', closeLb);
+  lb.addEventListener('click', function (e) { if (e.target === lb) closeLb(); });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && lb.classList.contains('open')) { closeLb(); return; }
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+    if (e.key === 'ArrowRight' && current < total - 1) goTo(current + 1, true);
+    if (e.key === 'ArrowLeft' && current > 0) goTo(current - 1, true);
+  });
+
+  /* Tailored Knowledge checks */
   document.querySelectorAll('.quiz').forEach(function (quiz) {
     var ans = quiz.dataset.answer;
+    var qid = quiz.dataset.qid;
+    var okMsg = quiz.dataset.ok || 'Correct!';
+    var badMsg = quiz.dataset.bad || 'Not quite \u2014 re-read the section above and try again.';
     var fb = quiz.querySelector('.quiz-fb');
     var opts = quiz.querySelectorAll('.quiz-opt');
+
+    if (qid && state.quizzes[qid]) {
+      opts.forEach(function (o) { if (o.dataset.idx === ans) o.classList.add('correct'); });
+      fb.textContent = okMsg;
+      fb.style.color = 'var(--green)';
+    }
+
     opts.forEach(function (opt) {
       opt.addEventListener('click', function () {
         opts.forEach(function (o) { o.classList.remove('correct', 'wrong'); });
         if (opt.dataset.idx === ans) {
           opt.classList.add('correct');
-          fb.textContent = 'Correct! The QNX kernel and fail-safe permit lease enforce this automatically.';
-          fb.style.color = '#22c55e';
+          fb.textContent = okMsg;
+          fb.style.color = 'var(--green)';
+          if (qid) { state.quizzes[qid] = true; saveState(); updateSidebarStats(); }
         } else {
           opt.classList.add('wrong');
-          fb.textContent = 'Not quite \u2014 re-read the QNX mechanism above and try again.';
-          fb.style.color = '#ef4444';
+          fb.textContent = badMsg;
+          fb.style.color = 'var(--red)';
         }
       });
     });
   });
+
+  /* Interactive Lab 1: 1-Second Permit Lease & Breaker Simulator */
+  var simBtns = document.querySelectorAll('#leaseLab .sim-btn');
+  var simState = document.getElementById('simState');
+  var simAge = document.getElementById('simAge');
+  var simBreakers = document.getElementById('simBreakers');
+  var simPower = document.getElementById('simPower');
+  var leaseFill = document.getElementById('leaseFill');
+  var simNote = document.getElementById('simNote');
+  var simTimer = null;
+
+  function runSim(mode) {
+    if (simTimer) { clearInterval(simTimer); simTimer = null; }
+    simBtns.forEach(function (b) { b.classList.toggle('active', b.dataset.sim === mode); });
+
+    if (mode === 'normal') {
+      simState.textContent = 'RUN'; simState.className = 'sim-v ok';
+      simAge.textContent = '100 ms'; simAge.className = 'sim-v ok';
+      simBreakers.textContent = 'CLOSED / CLOSED'; simBreakers.className = 'sim-v ok';
+      simPower.textContent = 'ENERGIZED'; simPower.className = 'sim-v ok';
+      leaseFill.style.width = '90%'; leaseFill.style.background = '#52b778';
+      simNote.textContent = 'Fresh monotonic permits arrive every 100 ms (< 1000 ms STALE_MS). Both PERMIT_SWITCH and PERMIT_BREAKER stay closed.';
+    } else if (mode === 'gas') {
+      simState.textContent = 'TRIP_GAS'; simState.className = 'sim-v bad';
+      simAge.textContent = '203 ms trip'; simAge.className = 'sim-v warn';
+      simBreakers.textContent = 'OPEN / OPEN'; simBreakers.className = 'sim-v bad';
+      simPower.textContent = 'OFF (SAFE)'; simPower.className = 'sim-v bad';
+      leaseFill.style.width = '0%'; leaseFill.style.background = '#e05a4f';
+      simNote.textContent = 'Direct 2% CH4 trip sends permit=0 immediately; both breakers open within <= 207 ms (48 QEMU runs) and event is SHA-256 logged.';
+    } else if (mode === 'bridge') {
+      simState.textContent = 'TAMPER'; simState.className = 'sim-v bad';
+      simAge.textContent = 'CHECK'; simAge.className = 'sim-v warn';
+      simBreakers.textContent = 'BRIDGED / CLOSED'; simBreakers.className = 'sim-v bad';
+      simPower.textContent = 'LOCKED OUT'; simPower.className = 'sim-v bad';
+      leaseFill.style.width = '0%'; leaseFill.style.background = '#e05a4f';
+      simNote.textContent = 'Pre-start CHECK commanded PERMIT_BREAKER alone, yet motor current flowed because PERMIT_SWITCH was bridged with a metal clip -> TAMPER lock.';
+    } else if (mode === 'kill') {
+      var elapsed = 100;
+      simState.textContent = 'DEAD (SIGKILL)'; simState.className = 'sim-v warn';
+      simBreakers.textContent = 'CLOSED / CLOSED'; simBreakers.className = 'sim-v warn';
+      simPower.textContent = 'LEASE EXPIRING'; simPower.className = 'sim-v warn';
+      simNote.textContent = 'davy-interlock killed mid-cut! davy-power is counting down the 1000 ms STALE_MS lease...';
+      simTimer = setInterval(function () {
+        elapsed += 100;
+        var remPct = Math.max(0, 100 - (elapsed / 10));
+        simAge.textContent = elapsed + ' ms';
+        leaseFill.style.width = remPct + '%';
+        if (elapsed < 1000) {
+          simAge.className = 'sim-v warn';
+          leaseFill.style.background = '#dfa042';
+        } else {
+          clearInterval(simTimer); simTimer = null;
+          simState.textContent = 'TRIP_FAULT (killed)'; simState.className = 'sim-v bad';
+          simAge.textContent = '> 1000 ms (STALE)'; simAge.className = 'sim-v bad';
+          simBreakers.textContent = 'OPEN / OPEN'; simBreakers.className = 'sim-v bad';
+          simPower.textContent = 'OFF (FAIL-SAFE)'; simPower.className = 'sim-v bad';
+          leaseFill.style.width = '0%'; leaseFill.style.background = '#e05a4f';
+          simNote.textContent = 'Lease expired at 1000 ms: gate_obey() returned 0 and opened both breakers. On restart, interlock.state forces TRIP_FAULT why=killed.';
+        }
+      }, 160);
+    }
+  }
+  simBtns.forEach(function (b) { b.addEventListener('click', function () { runSim(b.dataset.sim); }); });
+
+  /* Interactive Lab 2: QNX 8.0 Kernel Confinement Lab (exact SECURITY_SCORECARD.md & davy.sh commands) */
+  var MATRIX = {
+    interlock_t: { conn_power: true,  conn_interlock: false, conn_rig: false },
+    rig_t:       { conn_power: false, conn_interlock: true,  conn_rig: false },
+    sensor1_t:   { conn_power: false, conn_interlock: true,  conn_rig: true  },
+    sensor2_t:   { conn_power: false, conn_interlock: true,  conn_rig: true  },
+    panel_t:     { conn_power: false, conn_interlock: true,  conn_rig: true  },
+    official_t:  { conn_power: false, conn_interlock: true,  conn_rig: false },
+    record_t:    { conn_power: false, conn_interlock: true,  conn_rig: false },
+    power_t:     { conn_power: false, conn_interlock: false, conn_rig: true  },
+    view_t:      { conn_power: false, conn_interlock: false, conn_rig: false },
+    visitor_t:   { conn_power: false, conn_interlock: false, conn_rig: false }
+  };
+
+  var labType = document.getElementById('labType');
+  var labUid = document.getElementById('labUid');
+  var labAction = document.getElementById('labAction');
+  var labOut = document.getElementById('labOut');
+
+  function updateLab() {
+    if (!labType || !labOut) return;
+    var t = labType.value;
+    var uid = labUid.value;
+    var act = labAction.value;
+    var cls = 'deny', pill = '', msg = '', cmd = '';
+
+    if (t === 'untyped') {
+      if (act === 'forge_reset') {
+        cls = 'deny';
+        pill = 'DROPPED by welcome() (src/port_qnx.c)';
+        msg = 'Untyped root can open the channel on main, but davy-interlock checks ConnectClientInfoExt(_NTO_CLIENTINFO_GETTYPEID) and drops any Reset not sent by official_t. (To confine console root itself, see the system-confinement branch.)';
+        cmd = 'build/qnx/davy-ctl reset  # dropped: sender type != official_t';
+      } else {
+        cls = 'warn';
+        pill = 'ALLOWED on main (untyped root) \u2014 Confined on system-confinement branch';
+        msg = 'On main, untyped console root sits outside davy.secpol (documented honestly in SECURITY_SCORECARD.md). On the system-confinement branch (policy id 8a50d812), console_t is typed and confined (55/55 checks).';
+        cmd = 'build/qnx/davy-probe connect  # untyped root on main';
+      }
+    } else if (act === 'conn_power' || act === 'conn_interlock' || act === 'conn_rig') {
+      var target = act === 'conn_power' ? 'davy-power' : (act === 'conn_interlock' ? 'davy-interlock' : 'davy-rig');
+      var targetType = act === 'conn_power' ? 'power_t' : (act === 'conn_interlock' ? 'interlock_t' : 'rig_t');
+      var allowed = MATRIX[t][act];
+      if (allowed) {
+        cls = 'allow';
+        pill = 'EOK \u2014 Allowed by policy/davy.secpol';
+        msg = 'policy/davy.secpol explicitly declares: allow ' + t + ' ' + targetType + ':channel connect; \u2014 QNX grants channel_connect to ' + target + ' (uid ' + uid + ').';
+      } else {
+        cls = 'deny';
+        pill = 'EPERM \u2014 Operation not permitted (Kernel Refused)';
+        msg = 'No channel_connect rule exists from ' + t + ' to ' + targetType + ' in policy/davy.secpol. Even at uid ' + uid + ', QNX 8.0 refuses the connection at the kernel boundary.';
+      }
+      cmd = 'on -T ' + t + (uid === '0' ? '' : ' -u ' + uid + ':' + uid) + ' build/qnx/davy-probe connect  # -> ' + target + ': ' + (allowed ? 'allowed' : 'refused (Operation not permitted)');
+    } else if (act === 'forge_reset') {
+      if (t === 'official_t') {
+        cls = 'allow';
+        pill = 'EOK \u2014 Accepted (Authorized official_t)';
+        msg = 'policy/davy.secpol allows official_t -> interlock_t, and ConnectClientInfoExt(_NTO_CLIENTINFO_GETTYPEID) confirms sender type == official_t.';
+      } else if (MATRIX[t].conn_interlock) {
+        cls = 'deny';
+        pill = 'DROPPED \u2014 Kernel Sender Type Mismatch';
+        msg = t + ' is allowed to connect to davy-interlock, so the channel opens \u2014 but welcome() in src/port_qnx.c queries ConnectClientInfoExt(_NTO_CLIENTINFO_GETTYPEID), sees ' + t + ' != official_t, and drops the Reset order.';
+      } else {
+        cls = 'deny';
+        pill = 'EPERM \u2014 Blocked at Channel Connect';
+        msg = t + ' cannot even open a channel to davy-interlock under policy/davy.secpol (EPERM), even as uid ' + uid + '.';
+      }
+      cmd = 'on -T ' + t + ' build/qnx/davy-ctl reset  # verified by welcome() in src/port_qnx.c';
+    } else if (act === 'able_priv') {
+      cls = 'deny';
+      pill = 'EPERM \u2014 Immutable Policy Locks Abilities';
+      msg = 'procmgr_ability(able_priv) returns EOK as a no-op, but QNX keeps ' + t + '\'s abilities locked under immutable policy d199be93. Attempting to transition to interlock_t fails with EPERM, even as uid ' + uid + '.';
+      cmd = 'on -T ' + t + ' build/qnx/davy-probe gain $(pidin -F %a -p davy-interlock | tail -n 1)  # then become interlock_t: refused (EPERM)';
+    } else if (act === 'signal_int') {
+      cls = 'deny';
+      pill = uid === '0' ? 'EPERM \u2014 Signal Ability Stripped' : 'EPERM \u2014 UID Isolation + Stripped Signal Ability';
+      msg = 'None of Davy\'s confined types hold the signal ability in policy/davy.secpol. Even at uid ' + uid + ', ' + t + ' cannot signal or freeze davy-interlock (verified in SECURITY_SCORECARD.md).';
+      cmd = 'on -T ' + t + ' build/qnx/davy-probe gain $(pidin -F %a -p davy-interlock | tail -n 1)  # then signal Davy: refused (EPERM)';
+    }
+
+    labOut.className = 'policy-result ' + cls;
+    labOut.innerHTML =
+      '<div class="verdict-pill">' + pill + '</div>' +
+      '<div>' + msg + '</div>' +
+      '<div class="policy-cmd">$ ' + cmd + '</div>';
+  }
+
+  if (labType) {
+    labType.addEventListener('change', updateLab);
+    labUid.addEventListener('change', updateLab);
+    labAction.addEventListener('change', updateLab);
+    updateLab();
+  }
 
   /* Initial step from URL hash */
   var m = /^#step-(\d+)$/.exec(location.hash || '');
